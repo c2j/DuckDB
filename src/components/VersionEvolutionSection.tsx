@@ -1,12 +1,22 @@
 import React from 'react';
 import {
+  COMMUNITY_ACTIVITY_METRICS,
   FUTURE_RELEASES,
+  LICENSE_AND_GOVERNANCE,
   UPGRADE_TIMELINE_MILESTONES,
   V155_HARDENING_HIGHLIGHTS,
   VERSION_UPGRADE_GUIDANCE,
 } from '../data/versionEvolutionData';
 import { TermText } from './TermText';
-import { ArrowRight, GitCommitHorizontal, Milestone, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  ExternalLink,
+  GitCommitHorizontal,
+  Milestone,
+  Scale,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 
 export const VersionEvolutionSection: React.FC = () => {
   return (
@@ -223,6 +233,84 @@ export const VersionEvolutionSection: React.FC = () => {
                     <TermText text={g.rationale} />
                   </p>
                 </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Part 4: License, Foundation Governance & Community Activity */}
+        <div className="mt-12 bg-white border border-stone-200 rounded-lg p-6 sm:p-8 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-stone-200">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-amber-800">
+                <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>开源合规与生态生命力评估</span>
+              </div>
+              <h3 className="mt-1.5 font-editorial text-lg sm:text-xl font-semibold text-stone-900">
+                四、开源许可（MIT License）、独立基金会治理与社区活跃度
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <a
+                href="https://duckdb.foundation"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-amber-800 hover:text-amber-700 font-medium underline underline-offset-4 whitespace-nowrap"
+              >
+                <span>DuckDB Foundation</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+              <a
+                href="https://github.com/duckdb/duckdb"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-amber-800 hover:text-amber-700 font-medium underline underline-offset-4 whitespace-nowrap"
+              >
+                <span>GitHub 主仓库</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          {/* 4 Community Activity Metrics */}
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-stone-700 mb-4">
+              <Users className="w-3.5 h-3.5 text-amber-800" aria-hidden="true" />
+              <span>核心社区活跃度与全球生态采用指标（2026 年公开可核验口径）</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {COMMUNITY_ACTIVITY_METRICS.map((m) => (
+                <div
+                  key={m.label}
+                  className="bg-[#FBF9F5] border border-stone-200 rounded-md p-4"
+                >
+                  <div className="font-mono text-lg sm:text-xl font-bold text-amber-900 tabular-nums">
+                    {m.value}
+                  </div>
+                  <div className="mt-1 text-xs font-semibold text-stone-900">
+                    {m.label}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-stone-600 leading-relaxed">
+                    {m.context}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3 License & Governance Pillars */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 border-t border-stone-200">
+            {LICENSE_AND_GOVERNANCE.map((item) => (
+              <div key={item.aspect} className="pt-3">
+                <div className="text-[11px] font-medium text-amber-800">
+                  {item.aspect}
+                </div>
+                <h4 className="mt-1 text-sm font-semibold text-stone-900">
+                  {item.title}
+                </h4>
+                <p className="mt-2 text-xs text-stone-600 leading-relaxed">
+                  <TermText text={item.detail} />
+                </p>
               </div>
             ))}
           </div>

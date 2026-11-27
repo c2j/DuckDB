@@ -44,7 +44,7 @@ export const GlossarySection: React.FC = () => {
           <div className="max-w-3xl">
             <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-amber-800">
               <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>附录 · 通俗专业术语词典</span>
+              <span>09. 专业术语与通俗词典</span>
             </div>
             <h2 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-stone-900 text-balance">
               专业术语双视角对照词典（通俗类比与工程定义）

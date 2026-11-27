@@ -16,6 +16,8 @@ export const HeroSection: React.FC = () => {
           <span>2026 年 11 月版</span>
           <span aria-hidden="true">·</span>
           <span>基准版本 DuckDB 1.5.5（附 v2.0+ 前瞻）</span>
+          <span aria-hidden="true">·</span>
+          <span>MIT 开源协议</span>
         </div>
 
         {/* 2-Column Hero Split with equal vertical alignment */}

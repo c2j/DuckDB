@@ -39,10 +39,10 @@ export const AppendixDeepDiveSection: React.FC = () => {
             <span>06. 附加技术专题说明</span>
           </div>
           <h2 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-stone-900 text-balance">
-            对账、特征计算、HTAP 与企业级数据库连通性详析
+            对账、特征计算、RDS DuckDB（含 PolarDB）HTAP 与企业库连通性
           </h2>
           <p className="mt-3 text-[15px] text-stone-600 leading-relaxed">
-            <TermText text="针对企业架构落地中最受关注的复杂场景与异构数据源接入，以下从数据流转链路、增量删改处理、一致性保障及 GaussDB、PolarDB、TDSQL 等企业级数据库连通性层面提供工程拆解。" />
+            <TermText text="针对企业架构落地中最受关注的四大专题——资金对账、特征工程、阿里云 RDS DuckDB（合并 AliSQL 与 PolarDB for DuckDB 的冷热分层、宽表、物化视图、RoaringBitmap 及 DBStack 可行性）与 pg_duckdb 轻量 HTAP，以及 GaussDB/PolarDB/TDSQL 连通性，以下提供工程级拆解。" />
           </p>
         </div>
 

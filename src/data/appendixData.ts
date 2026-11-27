@@ -204,69 +204,72 @@ feature_arrow = duckdb.sql("""
   {
     id: 'htap',
     index: '附 03',
-    tabLabel: 'HTAP 内核实现与增量同步',
-    title: '轻量化 HTAP 实现机制：AliSQL-DuckDB 与 pg_duckdb 底层路径对比',
-    subtitle: '解析列存引擎如何应对 Update/Delete、Binlog 实时同步与 MVCC 事务一致性',
+    tabLabel: 'RDS DuckDB (AliSQL/PolarDB) 与 HTAP',
+    title: '轻量化 HTAP 与云原生融合：阿里云 RDS DuckDB（含 AliSQL 与 PolarDB）及 pg_duckdb',
+    subtitle: '合并解析 MySQL Binlog 同步（AliSQL）与 PolarDB for DuckDB 列存/冷热分层/物化视图/DBStack 可行性',
     leadSummary:
-      '传统观念认为“列存引擎只适合静态只读，无法承接带有频繁 Update/Delete 的 HTAP 业务”。通过剖析阿里云 AliSQL-DuckDB（官方开源仓库）与 PostgreSQL 生态 pg_duckdb/pg_mooncake 的底层工程设计，可以清晰看到如何在不引入外部独立 ETL 集群的前提下打通 TP 到 AP 的增量闭环。',
-    referenceCases: '阿里云 RDS DuckDB（AliSQL 官方工程） · PostgreSQL pg_duckdb / pg_mooncake',
+      '阿里云 RDS DuckDB 体系包含 MySQL 路线（AliSQL-DuckDB，通过 ENGINE = DuckDB 与 Row Binlog 回放实现慢 SQL 旁路）与 PostgreSQL 路线（即 PolarDB for DuckDB，将 DuckDB 向量化列存融入共享存储与冷热分区体系）。配合开源 pg_duckdb，共同构成不依赖重型外部 ETL 的企业级 HTAP 路径；政企私有化采纳 PolarDB 方案前需重点评估 DBStack 底座可行性。',
+    referenceCases: '阿里云 RDS DuckDB（AliSQL 官方工程） · 阿里云 PolarDB for DuckDB（公开：地平线智驾标签挖掘；厂商参考：Oracle替换/司法/粮油/Mongo+CK收敛/RoaringBitmap） · pg_duckdb',
     architectureStages: [
       {
-        step: '路径对比',
-        name: 'MySQL 可插拔存储引擎 vs PostgreSQL TAM',
+        step: 'MySQL 路线 · AliSQL',
+        name: 'ENGINE = DuckDB + Row Binlog + Delete Bitmap',
         detail:
-          'PostgreSQL 的表访问方法（TAM）缺少标准化的物理复制与崩溃恢复钩子，因此 pg_duckdb 处理增量 CDC 更新常需搭配逻辑复制链路（如 pg_moonlink）；而 AliSQL 直接利用 MySQL 可插拔引擎接口与 Binlog 生态实现原位/主从行列同步。',
+          'AliSQL 利用 MySQL 可插拔存储引擎接口与 GTID Row Binlog 实现主从行列同步：新增先落 LocalStorage 并在积满 122,880 行 Row Group 后乐观汇入；面对 UPDATE/DELETE 写入持久化 Delete Bitmap（Tombstone）配合 MVCC 快照与后台 Compaction，原生承接 RDS MySQL 慢 SQL 分流。',
       },
       {
-        step: '增量写路径',
-        name: 'LocalStorage 隔离 + 乐观 RowGroup 汇入',
+        step: 'PG 路线 · PolarDB',
+        name: '慢 SQL · 2000 字段宽表 · 冷分区降本至 30% · 物化视图与圈人',
         detail:
-          '事务执行或 Binlog 回放期间，新增数据先落入事务私有 LocalStorage 确保并发隔离；提交并积满 122,880 行 RowGroup 时走乐观汇入路径直接链接落盘块，降低随机写入放大。',
+          'PolarDB for DuckDB 作为 RDS DuckDB 的 PG 分支，覆盖六大场景：① 慢 SQL 原位加速；② 宽表裁剪（注：厂商方案提示宽表限制 2,000 字段，而 PG 原生行存物理上限约 250–1,600 列，超限须用 DuckDB 列存表或拆表）；③ 分区表 + 列存索引冷热 HTAP；④ 冷分区归档 OSS 仅留列存（厂商参考口径降本至约 30%，视存储介质而定）；⑤ 时序算子；⑥ 列存物化视图与增量物化视图（DIMV）及 RoaringBitmap 人群圈选。',
       },
       {
-        step: '删改与一致性',
-        name: 'Delete Bitmap（删除位图）+ MVCC 快照读',
+        step: '案例版图与 DBStack',
+        name: '行业案例证据分级 + DBStack 专有云可行性评估',
         detail:
-          '面对 UPDATE/DELETE，列存不就地擦除压缩页，而是写入持久化删除位图（Tombstone）在向量化扫描时过滤，再由后台 Compaction 定期合并；结合 GTID Binlog 幂等重放与 DuckDB MVCC 快照保障一致性。',
+          '公开案例已见智驾数据标签挖掘（注：常见误写“指甲”即“智驾”，地平线等通过 PolarDB+DuckDB/IMCI 加速海量感知标签检索）；厂商方案参考涵盖 Oracle 数仓 AP 转 TP、司法大数据规则挖掘、快消粮油亚秒级营销及 MongoDB + ClickHouse 收敛。私有化依赖 DBStack 底座时，可行性取决于专有云版本是否已同步该插件及机房是否具备专有云 OSS 配套。',
       },
     ],
     engineeringPrinciples: [
       {
-        heading: 'Delete Bitmap 处理机制',
-        body: 'UPDATE 在列存底层等价于“在旧行号打 Delete Bitmap 标记 + 向增量区追加新行”。若业务存在极高频全表更新，需关注后台 Compaction 频率与空间膨胀。',
+        heading: 'Delete Bitmap 与 GTID 幂等回放机制（AliSQL）',
+        body: '列存 UPDATE 等价于旧行打 Delete Bitmap 标记 + 追加新行；主库提交 Row Binlog 后只读分析节点按 GTID 幂等应用，并借助 duckdb_sql_normalization 适配方言（官方提示语法与 InnoDB 非 100% 一致，迁移前须比对）。',
       },
       {
-        heading: 'GTID 锚定主备幂等回放',
-        body: '主库 InnoDB 提交并落盘 Row-format Binlog 后，AliSQL-DuckDB 分析节点通过定制提交与幂等重放机制按 GTID 序应用变更，结合 MVCC 让分析查询读到一致的时间点快照。',
+        heading: 'DBStack 专有云可行性核验 1：版本对齐与 OSS 硬件底座',
+        body: 'DBStack 发行版通常滞后公有云 1–2 个周期，立项前须确认拟购 DBStack 已包含 PolarDB PG DuckDB 列存、增量物化视图（DIMV）及 RoaringBitmap 授权；且“冷分区降本至 30%”高度依赖专有云 OSS 对象存储层，纯全闪 SAN 机房难以兑现同等级降本。',
       },
       {
-        heading: 'SQL 规范化适配与兼容性边界',
-        body: 'AliSQL 内核提供 duckdb_sql_normalization 等参数转写常见 MySQL 方言，但官方明确提示语法和语义与 InnoDB 并非完全一致，迁移报表前须执行类型转换与精度回归比对。',
+        heading: 'DBStack 专有云可行性核验 2：RO 算力隔离与 2,000 列 PoC',
+        body: '宽表扫描、RoaringBitmap 集合运算与物化视图刷新消耗大量内存带宽，须拆出独立只读分析节点（RO）严防反噬 TP 主库；并用真实脱敏宽表实测 1,600–2,000 列边界、物化视图刷新延迟与亚秒级 SLA（并与开源 pg_duckdb 逻辑复制路径做选型对照）。',
       },
     ],
-    codeTitle: 'AliSQL-DuckDB 与 pg_duckdb（含官方括号字段语法）协同查询示例',
+    codeTitle: 'RDS DuckDB（AliSQL MySQL / PolarDB PG）与 pg_duckdb 协同范式',
     codeLang: 'SQL',
-    codeSnippet: `-- 方案 A：阿里云 RDS MySQL (AliSQL) 内核级 HTAP 只读节点
--- 主库 InnoDB 事务写入通过 Row Binlog 同步至 ENGINE = DuckDB 只读副本
+    codeSnippet: `-- 方案 A：阿里云 RDS MySQL (AliSQL-DuckDB) 只读节点 —— Row Binlog 幂等同步
 SET SESSION duckdb_sql_normalization = ON;
-
-SELECT
-  merchant_category,
-  date_trunc('day', settle_time) AS biz_day,
-  count(*) AS order_cnt,
-  sum(fee_amount) AS total_fee
+SELECT merchant_category, date_trunc('day', settle_time) AS biz_day, sum(fee_amount) AS total_fee
 FROM prod_ledger.settlement_orders
 WHERE settle_time >= NOW() - INTERVAL 30 DAY
 GROUP BY 1, 2;
 
--- 方案 B：PostgreSQL pg_duckdb 原位向量化加速（注意：外部表函数列必须使用 r['col'] 语法访问）
+-- 方案 B：阿里云 RDS DuckDB 体系之 PolarDB PG（冷热分区 / USING duckdb / 增量物化视图 / RoaringBitmap 概念范式）
+CREATE TABLE adas_perception_tags (
+  frame_ts TIMESTAMPTZ, clip_id TEXT, weather_tag TEXT, corner_case TEXT
+) USING duckdb;  -- 智驾/时序/超宽表（规避 PG 1,600 行存列上限）
+
+SELECT rb_cardinality(
+  rb_and(
+    (SELECT user_bitmap FROM segment_bitmaps WHERE tag_name = 'fmcg_grain_oil_buyer'),
+    (SELECT user_bitmap FROM segment_bitmaps WHERE tag_name = 'active_7d')
+  )
+) AS target_audience_cnt;
+
+-- 方案 C：开源 PostgreSQL pg_duckdb（注意外部表函数列必须使用 r['col'] 语法）
 SET duckdb.force_execution = true;
-SELECT
-  p.region,
-  sum(r['tx_amount']::DECIMAL(18, 2)) AS total_tx_amount
+SELECT p.region, sum(r['tx_amount']::DECIMAL(18, 2)) AS total_tx_amount
 FROM pg_catalog_customers p
-JOIN read_parquet('s3://pg-archive/orders_2026/*.parquet') r
-  ON p.cust_id = r['cust_id']::BIGINT
+JOIN read_parquet('s3://pg-archive/orders_2026/*.parquet') r ON p.cust_id = r['cust_id']::BIGINT
 GROUP BY 1;`,
   },
   {
@@ -287,9 +290,9 @@ GROUP BY 1;`,
       },
       {
         step: '阿里云 PolarDB',
-        name: 'PolarDB PG 原生列存、duckdb-paimon 与 PolarRO 直连',
+        name: 'PG 原生列存（见附 03）、duckdb-paimon 与 PolarRO 直连',
         detail:
-          'PolarDB PostgreSQL 版官方提供云原生 DuckDB 列存表能力，支撑冷热分离直读 OSS Parquet 且兼容 postgres 扩展与 duckdb_fdw；PolarDB 团队亦开源了 duckdb-paimon 扩展以直读 Apache Paimon 湖表。PolarDB MySQL 版则可通过 DuckDB mysql 扩展挂载 PolarRO 只读节点，或配合 IMCI/AliSQL-DuckDB 分流。',
+          'PolarDB PG 版作为 RDS DuckDB 家族的重要分支，原生内置 DuckDB 列存、OSS 冷分区与物化视图能力（详见附 03），外部联邦可直接使用标准 postgres 扩展、duckdb_fdw 或 PolarDB 团队开源的 duckdb-paimon 直读 Paimon 湖表；PolarDB MySQL 版则通过 DuckDB mysql 扩展挂载 PolarRO 只读节点，或直接开启 AliSQL-DuckDB。',
       },
       {
         step: '腾讯云 TDSQL',

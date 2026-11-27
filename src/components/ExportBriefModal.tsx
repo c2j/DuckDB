@@ -13,7 +13,9 @@ import {
 import { FINANCE_CASE_STUDIES } from '../data/financeCasesData';
 import { APPENDIX_TOPICS } from '../data/appendixData';
 import {
+  COMMUNITY_ACTIVITY_METRICS,
   FUTURE_RELEASES,
+  LICENSE_AND_GOVERNANCE,
   VERSION_UPGRADE_GUIDANCE,
 } from '../data/versionEvolutionData';
 import { AlertCircle, Check, Copy, Download, X } from 'lucide-react';
@@ -81,6 +83,14 @@ function buildBriefMarkdown(): string {
     (g) => `- **${g.profile}**：${g.recommended} — ${g.rationale}`
   ).join('\n');
 
+  const licenseLines = LICENSE_AND_GOVERNANCE.map(
+    (l) => `- **${l.aspect}（${l.title}）**：${l.detail}`
+  ).join('\n');
+
+  const communityLines = COMMUNITY_ACTIVITY_METRICS.map(
+    (c) => `**${c.label}**：${c.value}（${c.context}）`
+  ).join('；');
+
   return `# DuckDB 企业级应用研究报告 · 执行简报 (2026.11 · 基于 DuckDB 1.5.5 基准)
 
 > **证据与声明**：本简报由报告正文单源自动生成。第 3 章工作负载图表与 TCO 估算器为“示意性架构趋势模拟（非独立硬件实测日志）”；各企业案例已严格标注证据等级（官方开源文档 / 厂商自报非独立审计 / 二手分享 / 生态示范）。
@@ -106,7 +116,7 @@ ${runtimeSpecLines}
 - **企业与信创数据库生态连通性**：
 ${connectivityLines}
 
-## 5. 附加技术专题（对账 · 特征计算 · HTAP · 数据库连通性）
+## 5. 附加技术专题（对账 · 特征计算 · RDS DuckDB/PolarDB HTAP · 连通性）
 ${appendixLines}
 
 ## 6. 后续版本特性简介（v1.5.6 · v2.0 LTS · v2.1 路线图）
@@ -115,6 +125,10 @@ ${futureLines}
 
 ### 版本选型建议
 ${guidanceLines}
+
+### 开源许可（License）与社区活跃度
+${licenseLines}
+- **社区指标**：${communityLines}
 `;
 }
 

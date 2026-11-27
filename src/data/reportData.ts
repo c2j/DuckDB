@@ -792,6 +792,13 @@ export const FOOTNOTES: FootnoteItem[] = [
     url: 'https://duckdb.org/docs/stable/connect/concurrency',
     urlLabel: 'DuckDB 官方并发模型文档',
   },
+  {
+    id: '6',
+    sourceType: '开源协议、基金会治理与社区指标（已核实）',
+    text: 'DuckDB 核心代码与 Duck Stack（DuckLake / Quack）采用 MIT License，知识产权及商标归属荷兰非营利基金会 Stichting DuckDB Foundation（独立于 AWS 旗下商业实体 DuckDB Labs）；截至 2026 下半年核心仓库 GitHub Stars 43,400+、贡献者 775+、PyPI 月下载量达 5,000 万–8,400 万+ 级别。',
+    url: 'https://duckdb.foundation',
+    urlLabel: 'Stichting DuckDB Foundation 官网',
+  },
 ];
 
 export interface ScenarioRecommendation {
@@ -898,7 +905,7 @@ export const DEPLOYMENT_MODE_COMPARISON: DeploymentComparisonRow[] = [
   {
     dimension: '典型代表形态',
     inProcess: 'Arcesium SwiftLake、Okta Serverless、dbt-duckdb、量化 K8s Pod',
-    centralized: '阿里云 RDS DuckDB（AliSQL）、PostgreSQL pg_duckdb、MotherDuck',
+    centralized: '阿里云 RDS DuckDB（含 AliSQL MySQL 与 PolarDB PG 版，支持 DBStack 专有云）、pg_duckdb、MotherDuck',
   },
   {
     dimension: '数据源所在位置',
@@ -956,10 +963,10 @@ export const ENTERPRISE_DB_CONNECTIVITY_MATRIX: EnterpriseDbConnectivityRow[] = 
     recommendedPattern: '中小维表用适配驱动或厂商 ODBC 桥接；重型历史分析由 GaussDB 导出至华为云 OBS Parquet 后由 DuckDB 直读',
   },
   {
-    database: '阿里云 PolarDB（PostgreSQL 版 / MySQL 版）',
-    protocolAndConnector: 'PG 版官方内置云原生 DuckDB 列存表及 postgres / duckdb_fdw；团队开源 duckdb-paimon；MySQL 版支持 TYPE MYSQL',
-    keyCaveats: 'MySQL 版连接串须用 host= 键值格式且需留意大整数汇总精度上限；PG 版与复杂私有插件语义仍须测试回归',
-    recommendedPattern: 'PolarDB PG 直接启用云原生 DuckDB 列存或 OSS Parquet 冷热分层；MySQL 版挂载 PolarRO 只读节点或搭配 AliSQL-DuckDB',
+    database: '阿里云 RDS DuckDB / PolarDB（含 AliSQL MySQL 与 PG 版，支持 DBStack 专有云）',
+    protocolAndConnector: '属于阿里云 RDS DuckDB 统一托管体系：PG 版内置 DuckDB 列存（USING duckdb）、IMCI、增量物化视图与 RoaringBitmap，开源 duckdb-paimon；MySQL 版提供 AliSQL-DuckDB（TYPE MYSQL）',
+    keyCaveats: '行存超宽表受 PG 物理列上限（约 1,600 列）制约而厂商方案提示 2,000 字段边界；冷存降本至约 30% 及 DBStack 专有云落地须核验发行版插件对齐与专有云 OSS 底座',
+    recommendedPattern: '公有云按引擎选用 PolarDB PG 冷热列存/物化视图/OSS 归档或 AliSQL-DuckDB 只读实例（详见附 03）；专有云 DBStack 须确认 RO 节点隔离与版本后实施',
   },
   {
     database: '腾讯云 TDSQL（TDSQL-C 与分布式分片版）',

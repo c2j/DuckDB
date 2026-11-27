@@ -489,4 +489,32 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     businessValue:
       '理解批写入（`COPY`/大事务）与单行高频写入的性能鸿沟：批量导入调高 `checkpoint_threshold` 可避免频繁落盘阻塞。',
   },
+  {
+    id: 'roaringbitmap',
+    term: 'RoaringBitmap（高效位图圈人）',
+    fullName: 'RoaringBitmap（压缩位图集合数据结构）',
+    category: 'finance',
+    categoryLabel: '量化与实时分析',
+    aliases: ['RoaringBitmap'],
+    plainAnalogy:
+      '给几千万用户每人编一个座位号，谁满足“买过粮油”就在对应座位亮灯；计算“买过粮油且近 7 天活跃但没领券”的人数，不用挨个比对明细，只要把几张灯牌按位一叠就能毫秒级出结果。',
+    technicalDefinition:
+      '一种混合采用 Array、Bitmap 与 Run-Length 编码的高压缩比 32/64 位整数集合结构，针对高基数 ID 集合的交（AND）、并（OR）、差（ANDNOT）及基数去重（COUNT DISTINCT）提供亚秒级向量化位运算。',
+    businessValue:
+      '广泛应用于零售快消、精准营销与用户画像标签体系的千万级人群实时筛选与圈选，避免多表大 JOIN 拖垮数据库。',
+  },
+  {
+    id: 'dbstack',
+    term: 'DBStack（专有云数据库底座）',
+    fullName: 'Alibaba Cloud DBStack（阿里云专有云一站式数据库平台）',
+    category: 'ops',
+    categoryLabel: '云与运维',
+    aliases: ['DBStack'],
+    plainAnalogy:
+      '把公有云上的整套云原生数据库“打包搬进企业自家机房”：既保留了共享存储、弹性扩缩容和统一控制台，又满足政企数据不出本地合规机房的要求。',
+    technicalDefinition:
+      '阿里云面向政企私有化及混合云场景推出的企业级数据库管控与存储计算分离底座，可将 PolarDB（PG/MySQL/分布式）与配套管控面部署至客户本地专有云；具体内嵌 DuckDB 列存、冷分区 OSS 归档能力依赖所采购 DBStack 版本及本地对象存储配套。',
+    businessValue:
+      '私有化部署评估时须核验 DBStack 发行版与公有云特性的版本对齐度及底层专有云 OSS 硬件条件。',
+  },
 ];

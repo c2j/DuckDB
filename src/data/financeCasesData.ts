@@ -300,24 +300,24 @@ ASOF JOIN read_parquet('l1_quotes_20261125.parquet') q
   },
   {
     id: 'domestic-banks',
-    tabLabel: '国内云生态 · AliSQL & pg_duckdb 参考架构',
+    tabLabel: '国内云生态 · RDS DuckDB (AliSQL/PolarDB) & pg_duckdb',
     index: '05',
-    organization: '阿里云 AliSQL-DuckDB / RDS DuckDB 与 PostgreSQL pg_duckdb 生态',
+    organization: '阿里云 RDS DuckDB（AliSQL / PolarDB）与 PostgreSQL pg_duckdb 生态',
     evidenceTier: '官方仓库核实 + 云生态参考架构',
     regionTag: '国内云数据库 / 轻量化 HTAP 参考拓扑',
-    subSector: '业务库旁路慢 SQL 分流 / 湖仓混合查询',
-    headline: '同进程双引擎与 Row Binlog 幂等回放：探讨云上轻量化 HTAP 的可行工程路径',
-    dataScale: '适用于百 GB 至数 TB 业务流水旁路分析参考（具体金融机构生产实绩需以内部 PoC 核验为准）',
+    subSector: '业务库旁路慢 SQL 分流 / 冷热分区与湖仓混合查询',
+    headline: '同进程双引擎、Row Binlog 回放与 PolarDB 列存融合：云上轻量化 HTAP 路径',
+    dataScale: '适用于百 GB 至数 TB 业务流水旁路分析参考（具体金融机构生产实绩及 DBStack 专有云落地须以内部 PoC 核验为准）',
     background:
-      '国内大量金融中台及外围业务系统构建在 MySQL（AliSQL）与 PostgreSQL 之上。运营大屏与合规抽检直接查询主库易造成行存 I/O 争抢；而独立建设外部同步集群又伴随运维复杂度上升。',
+      '国内大量金融与政企中台系统构建在 MySQL（AliSQL）与 PolarDB / PostgreSQL 之上。运营大屏、宽表检索与合规抽检直接查询主库易造成行存 I/O 争抢；而独立建设外部同步集群又伴随运维复杂度上升。',
     challenge:
-      '如何在降低外部同步链路复杂度的同时，隔离行存事务（OLTP）与列存分析（OLAP）的资源争抢，并明确方言兼容边界？',
+      '如何在降低外部同步链路复杂度的同时，隔离行存事务（OLTP）与列存分析（OLAP）的资源争抢，并明确方言兼容及专有云 DBStack 支撑边界？',
     architectureSolution:
-      '阿里云官方开源仓库（AliSQL-DuckDB）证实通过 `ENGINE = DuckDB`、Row Binlog 幂等重放、`LocalStorage` 与 `Delete Bitmap` 实现同进程/只读副本行列同步；PG 生态则通过 `pg_duckdb` 扩展实现 CustomScan 下推与外部 Parquet 联合查询。',
+      '阿里云 RDS DuckDB 体系包含双路线：MySQL 路线（AliSQL-DuckDB）通过 `ENGINE = DuckDB`、Row Binlog 幂等重放与 `Delete Bitmap` 实现只读副本行列同步；PG 路线（即 PolarDB for DuckDB）则将 DuckDB 列存融入共享存储与冷热分区体系，支撑 2,000 字段宽表裁剪、冷分区 OSS 归档、增量物化视图与 RoaringBitmap 圈人；开源 PG 生态则采用 `pg_duckdb` CustomScan 下推。',
     keyComponents: [
-      'AliSQL 官方仓库机制：`ENGINE = DuckDB` + Row Binlog 幂等重放 + LocalStorage',
-      '删改处理：Delete Bitmap（Tombstone）+ 后台 Compaction + MVCC 快照',
-      '国产算力与存储适配参考（如 OBS S3 接口 / ARM64 环境需实测回归校验）',
+      'MySQL 路线（AliSQL-DuckDB）：`ENGINE = DuckDB` + Row Binlog 幂等重放 + Delete Bitmap',
+      'PG 路线（PolarDB for DuckDB）：冷分区仅留列存、增量物化视图与 RoaringBitmap（专有云须核验 DBStack）',
+      '开源对照与国产化适配：pg_duckdb（r[\'col\'] 语法）及 ARM64 / OBS S3 接口实测回归',
     ],
     metrics: [
       {

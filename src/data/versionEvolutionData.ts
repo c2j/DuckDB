@@ -226,3 +226,59 @@ export const VERSION_UPGRADE_GUIDANCE = [
       '2.0 打开旧版文件写入时仍保持原存储格式，但 2.0 新建库默认使用 Storage v69（1.5.x 不可读）。推荐底表保留 Parquet/Iceberg 开放格式；若需保留 1.5.x 回滚可读性，新建库可显式指定 storage_compatibility_version = \'v1.5.0\'。',
   },
 ];
+
+export interface LicenseGovernanceItem {
+  aspect: string;
+  title: string;
+  detail: string;
+}
+
+export interface CommunityMetricItem {
+  value: string;
+  label: string;
+  context: string;
+}
+
+export const LICENSE_AND_GOVERNANCE: LicenseGovernanceItem[] = [
+  {
+    aspect: '开源许可协议',
+    title: 'MIT License（永久宽松开源，无商业传染条款）',
+    detail:
+      'DuckDB 核心引擎及 DuckLake、Quack 等“Duck Stack”核心组件均以 MIT 协议发布。企业内部部署、商业软件内嵌或闭源封装仅需保留版权与许可声明，无需开源衍生业务代码；但代码许可不包含 DuckDB 名称与 Logo 商标的商业背书授权。',
+  },
+  {
+    aspect: 'IP 与治理架构',
+    title: 'Stichting DuckDB Foundation（荷兰独立非营利基金会）',
+    detail:
+      '全部核心知识产权、版权与商标均由独立非营利基金会 Stichting DuckDB Foundation 持有（创始人 Hannes Mühleisen、Mark Raasveldt 与 Peter Boncz 任理事），通过章程保障核心软件永久保持 MIT 开源，绝缘于商业资本变动。',
+  },
+  {
+    aspect: '商业并购隔离与扩展合规',
+    title: 'DuckDB Labs（AWS 子公司）治理分离 + 第三方扩展审查',
+    detail:
+      '原工程商业服务团队 DuckDB Labs 虽被 AWS 收购，但项目路线图与 IP 仍由独立基金会掌控，不构成单云锁定或闭源风险；需注意第三方 Community Extensions 可能采用 Apache-2.0 或 BSD 等不同协议，生产引入非官方 Core 扩展前须逐一核对 LICENSE。',
+  },
+];
+
+export const COMMUNITY_ACTIVITY_METRICS: CommunityMetricItem[] = [
+  {
+    value: '43,400+',
+    label: 'GitHub Stars（duckdb/duckdb）',
+    context: '2024.12 达 25K、2025.06 达 30K、2026.08 破 40K，2026 年下半年稳步超过 43.4K（已核实）',
+  },
+  {
+    value: '775+',
+    label: '核心仓库注册贡献者',
+    context: '覆盖 C++ 向量引擎、Storage/压缩、DuckLake 与多语言 SDK 持续提交',
+  },
+  {
+    value: '5,000万–8,400万+',
+    label: 'PyPI 月均下载量（2026）',
+    context: 'Python 包月下载量从 2024 年底 ~750 万增长至 2026 年千万至八千万量级（日均百万次以上）',
+  },
+  {
+    value: '近 20,000 Commits',
+    label: 'v2.0.0 单代研发提交密度',
+    context: '双轨 LTS 维护（v1.5.6 至 2027-03、v2.0 LTS 至 2027-10），定期举办 DuckCon 社区大会',
+  },
+];

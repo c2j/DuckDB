@@ -166,10 +166,38 @@ export const GovernanceDecisionSection: React.FC = () => {
           <p className="mt-3 text-[15px] text-stone-600 leading-relaxed">
             评估是否引入 DuckDB 取决于“单次有效工作集规模、并发写入模式及数据源位置”。以下提供场景判断准则、部署架构选型对比以及交互式就绪度自检工具。
           </p>
+
+          {/* In-Chapter Quick Sub-Navigation */}
+          <nav
+            aria-label="第 07 章小节快捷跳转"
+            className="mt-5 flex flex-wrap items-center gap-2 text-xs"
+          >
+            <span className="text-stone-500 font-medium mr-1">本章直达：</span>
+            {[
+              { id: 'gov-guides', label: '01 部署与红线' },
+              { id: 'gov-engines', label: '02 引擎生态位' },
+              { id: 'gov-specs', label: '03 运行规格与容量' },
+              { id: 'gov-connectivity', label: '04 企业库连通性' },
+              { id: 'gov-advisor', label: '05 契合度评估' },
+              { id: 'gov-footnotes', label: '06 文献注释' },
+            ].map((sub) => (
+              <a
+                key={sub.id}
+                href={`#${sub.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById(sub.id)?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="px-2.5 py-1 bg-[#F3EFE7] hover:bg-stone-200/75 text-stone-700 hover:text-amber-900 border border-stone-200 rounded transition-colors whitespace-nowrap shrink-0"
+              >
+                {sub.label}
+              </a>
+            ))}
+          </nav>
         </div>
 
         {/* Interactive Decision Guide Tabs: Scenarios & Redlines vs Deployment Patterns */}
-        <div className="mb-12">
+        <div id="gov-guides" className="mb-12">
           <div
             role="tablist"
             aria-label="适用场景与部署模式指南"
@@ -327,7 +355,7 @@ export const GovernanceDecisionSection: React.FC = () => {
                         容器进程内部署（K8s Pod / Serverless）
                       </th>
                       <th className="py-3 px-4 w-[41%]">
-                        集中式服务部署（阿里云 RDS DuckDB / PG 插件）
+                        集中式服务部署（阿里云 RDS DuckDB 含 AliSQL/PolarDB · PG 插件）
                       </th>
                     </tr>
                   </thead>
@@ -394,7 +422,7 @@ export const GovernanceDecisionSection: React.FC = () => {
         </div>
 
         {/* Engine Positioning Comparison Table */}
-        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+        <div id="gov-engines" className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
           <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
             <h3 className="font-editorial text-lg font-semibold text-stone-900">
               主流数据引擎生态位对照矩阵
@@ -439,7 +467,7 @@ export const GovernanceDecisionSection: React.FC = () => {
         </div>
 
         {/* DuckDB Runtime Specifications & Capacity Boundaries */}
-        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+        <div id="gov-specs" className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
           <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
             <h3 className="font-editorial text-lg font-semibold text-stone-900">
               DuckDB 运行规格参数与工程容量边界
@@ -491,7 +519,7 @@ export const GovernanceDecisionSection: React.FC = () => {
         </div>
 
         {/* Enterprise & Domestic Cloud DB Connectivity Matrix */}
-        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+        <div id="gov-connectivity" className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
           <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
             <h3 className="font-editorial text-lg font-semibold text-stone-900">
               企业与信创数据库生态连通性矩阵（GaussDB · PolarDB · TDSQL · 通用协议）
@@ -535,7 +563,7 @@ export const GovernanceDecisionSection: React.FC = () => {
         </div>
 
         {/* Interactive Enterprise Readiness Advisor */}
-        <div className="bg-white border border-stone-200 rounded-lg p-6 sm:p-8">
+        <div id="gov-advisor" className="bg-white border border-stone-200 rounded-lg p-6 sm:p-8">
           <div className="pb-6 border-b border-stone-200 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
               <h3 className="font-editorial text-xl font-semibold text-stone-900">
@@ -626,7 +654,7 @@ export const GovernanceDecisionSection: React.FC = () => {
         </div>
 
         {/* Institutional Footnotes & Citations */}
-        <div className="mt-14 pt-8 border-t border-stone-200">
+        <div id="gov-footnotes" className="mt-14 pt-8 border-t border-stone-200">
           <h3 className="text-xs font-semibold tracking-wider text-stone-500 mb-4">
             研究方法论与文献注释
           </h3>
