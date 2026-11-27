@@ -1,0 +1,6 @@
+{
+  "name": "DuckDB 企业级应用研究报告",
+  "description": "面向企业架构师与数据团队的 DuckDB 向量化引擎架构、性能基准、TCO 测算与生产级落地决策研究报告。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

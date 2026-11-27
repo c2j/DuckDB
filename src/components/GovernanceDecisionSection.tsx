@@ -1,0 +1,661 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ANTI_PATTERN_REDLINES,
+  DEPLOYMENT_MODE_COMPARISON,
+  ENTERPRISE_DB_CONNECTIVITY_MATRIX,
+  FOOTNOTES,
+  GOLDEN_FIT_RULES,
+  PRODUCTION_CONFIG_CHECKLIST,
+  READINESS_CRITERIA,
+  RECOMMENDED_SCENARIO_GUIDES,
+  RUNTIME_SPEC_PARAMETERS,
+} from '../data/reportData';
+import { CheckSquare, ExternalLink, Square } from 'lucide-react';
+import { TermText } from './TermText';
+
+type GuideTabKey = 'scenarios' | 'deployment';
+const GUIDE_TAB_ORDER: GuideTabKey[] = ['scenarios', 'deployment'];
+
+const MATRIX_ROWS = [
+  {
+    dimension: '部署与运行形态',
+    duckdb: '进程内嵌入库（C++ / Python / Wasm），零常驻服务',
+    oltp: '独立服务端守护进程（主从复制）',
+    olapService: '分布式或单节点常驻服务集群',
+    distributed: 'JVM 集群（Driver + 多节点 Executor）',
+  },
+  {
+    dimension: '写入与并发模型',
+    duckdb: '单写多读（同进程多线程），适合批量追加与加载',
+    oltp: '高并发细粒度行锁 / MVCC 随机单行事务',
+    olapService: '高吞吐微批流式写入 + 高并发只读查询',
+    distributed: '批量分区覆盖写 / Iceberg ACID 提交',
+  },
+  {
+    dimension: '最佳数据工作集',
+    duckdb: '100 MB – 5 TB（单次扫描受限于单机或对象存储剪枝）',
+    oltp: '1 GB – 2 TB（高并发在线交易状态表）',
+    olapService: '1 TB – 100 TB（高 QPS 实时报表与日志检索）',
+    distributed: '5 TB – 数十 PB（跨全量宽表复杂 Shuffle）',
+  },
+  {
+    dimension: '外部生态直连',
+    duckdb: '极强：Arrow 零拷贝、S3 Parquet/Iceberg、Postgres 挂载',
+    oltp: '有限：需通过 FDW 包装器，反序列化开销高',
+    olapService: '强：支持外部表，但极致性能仍依赖导入本地存储',
+    distributed: '强：Hadoop/Spark 生态全覆盖，但冷启动调度慢',
+  },
+  {
+    dimension: '企业定位建议',
+    duckdb: '敏捷分析底座、轻量化 ELT、投研计算、端侧 BI',
+    oltp: '核心交易账本、用户账户与强一致性状态存储',
+    olapService: '千人级高并发实时业务看板、外部客户报表门户',
+    distributed: '超大规模全网数据湖清洗与复杂图/ML 分布式训练',
+  },
+];
+
+export const GovernanceDecisionSection: React.FC = () => {
+  const [guideTab, setGuideTab] = useState<GuideTabKey>('scenarios');
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const guideTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleGuideTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    const count = GUIDE_TAB_ORDER.length;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % count;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + count) % count;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = count - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      setGuideTab(GUIDE_TAB_ORDER[nextIdx]);
+      guideTabRefs.current[nextIdx]?.focus();
+    }
+  };
+
+  const toggleCriterion = (id: string) => {
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const assessment = useMemo(() => {
+    const score = READINESS_CRITERIA.reduce((acc, item) => {
+      return checkedIds.includes(item.id) ? acc + item.weight : acc;
+    }, 0);
+
+    const hasNegativeTrigger =
+      checkedIds.includes('high_point_writes') ||
+      checkedIds.includes('massive_shared_qps');
+
+    if (checkedIds.length === 0) {
+      return {
+        tier: '请选择左侧业务特征条件',
+        badgeText: '等待评估输入',
+        summary: '勾选符合贵司当前数据团队实际负载的选项（暂未预选默认项），系统将即时生成生产架构选型建议与治理清单。',
+        actions: ['至少选择 1 项数据规模、并发或写入模式特征以生成架构决策建议。'],
+      };
+    }
+
+    if (!hasNegativeTrigger && score >= 60) {
+      return {
+        tier: '高度契合：推荐全面引入 DuckDB 架构',
+        badgeText: '优先采用 · 进程内 / 轻量湖仓',
+        summary:
+          '贵司负载完美落入 DuckDB 的“甜点区间”（中等并发、分析型读多写少、开放湖表格式）。可立即启动将中小规模 Spark ELT 与数据分析脚本迁移至 DuckDB。',
+        actions: [
+          '为每个 ETL Pod 配置独立 NVMe temp_directory 与 memory_limit（建议物理内存 70%–75%），缓解 OOM 风险（超出限额或临时盘耗尽时仍可能触发 OOM）。',
+          '采用 Parquet ZSTD 分区存储替代单文件高并发写入，规避 Single-Writer 文件锁争用。',
+          '使用 dbt-duckdb 或 Python Arrow 接口建立本地与生产环境一致的 SQL 单元测试规范。',
+        ],
+      };
+    }
+
+    if (!hasNegativeTrigger && score < 60) {
+      return {
+        tier: '条件尚不完整：建议开展局部 PoC 验证',
+        badgeText: '需补充规模与并发条件',
+        summary:
+          '当前已勾选部分支持列式分析的正面特征，且尚未触发高频写入或超大规模高并发红线，但条件覆盖不足（总分低于 60）。建议补充确认工作集大小、并发访问方式及数据源格式后先做小范围 PoC 试点。',
+        actions: [
+          '核实单次查询在分区裁剪后的有效扫描数据量是否稳定可控在 1GB – 5TB 单机承载区间。',
+          '先选取 1–2 个独立的离线统计或特征加工脚本进行容器化并行对比验证（记录冷/热耗时与内存峰值）。',
+          '若后续存在对公网千人级高并发访问需求，提前规划 ClickHouse/Doris 等服务化只读层。',
+        ],
+      };
+    }
+
+    if (hasNegativeTrigger && score >= 20) {
+      return {
+        tier: '混合协同：建议采用 OLTP/高并发服务 + DuckDB 辅库模式',
+        badgeText: '混合架构 · 职责隔离',
+        summary:
+          '贵司同时存在高并发在线读写或千人级公共看板与复杂的离线/即席分析需求。切勿将核心交易库直接替换为 DuckDB，而应采用“业务主库 + DuckDB 分析加速层”的组合架构。',
+        actions: [
+          '在线交易与高频单行写入保留在 PostgreSQL/MySQL，通过 CDC 定期归档为 S3 Parquet。',
+          '对外高并发报表仍由 ClickHouse/Doris 承接，内部探索与数据科学特征回溯交由 DuckDB 直读 Parquet。',
+          '利用 DuckDB ATTACH 挂载只读 PostgreSQL 从库执行跨库轻量联邦稽核，避免拖垮主库。',
+        ],
+      };
+    }
+
+    return {
+      tier: '谨慎引入：建议保持现有分布式引擎或 OLTP 数据库',
+      badgeText: '触发非典型红线约束',
+      summary:
+        '当前勾选的业务特征触发了高频随机单行写入（>500 TPS）或高并发共享大屏（>200 QPS）约束，直接以单机嵌入式 DuckDB 作为主引擎将面临锁竞争与并发吞吐瓶颈。',
+      actions: [
+        '高并发随机点查/点写场景应坚守 PostgreSQL 等行存事务数据库。',
+        '若仅希望在本地调试与数据科学探索阶段提速，可将 DuckDB 限定于开发者笔记本或离线导出分析副本。',
+        '如需 Serverless 托管多用户协作能力，可进一步评估 MotherDuck 等云端多租户控制面方案。',
+      ],
+    };
+  }, [checkedIds]);
+
+  return (
+    <section id="governance" className="py-16">
+      <div className="max-w-[1200px] mx-auto px-6">
+        <div className="max-w-3xl mb-10">
+          <span className="text-xs font-medium tracking-wider text-amber-800">
+            07. 适用场景、部署模式与生产治理
+          </span>
+          <h2 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-stone-900 text-balance">
+            落地建议与部署选型：容器进程内 vs 集中式托管
+          </h2>
+          <p className="mt-3 text-[15px] text-stone-600 leading-relaxed">
+            评估是否引入 DuckDB 取决于“单次有效工作集规模、并发写入模式及数据源位置”。以下提供场景判断准则、部署架构选型对比以及交互式就绪度自检工具。
+          </p>
+        </div>
+
+        {/* Interactive Decision Guide Tabs: Scenarios & Redlines vs Deployment Patterns */}
+        <div className="mb-12">
+          <div
+            role="tablist"
+            aria-label="适用场景与部署模式指南"
+            className="flex flex-wrap gap-1.5 p-1.5 bg-[#F3EFE7] border border-stone-200 rounded-lg mb-6 w-fit max-w-full"
+          >
+            <button
+              ref={(el) => {
+                guideTabRefs.current[0] = el;
+              }}
+              id="guide-tab-scenarios"
+              type="button"
+              role="tab"
+              aria-selected={guideTab === 'scenarios'}
+              aria-controls="guide-panel-scenarios"
+              tabIndex={guideTab === 'scenarios' ? 0 : -1}
+              onClick={() => setGuideTab('scenarios')}
+              onKeyDown={(e) => handleGuideTabKeyDown(e, 0)}
+              className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                guideTab === 'scenarios'
+                  ? 'bg-white text-stone-900 shadow-sm border border-stone-200/80'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              01. 适用场景与禁区红线
+            </button>
+            <button
+              ref={(el) => {
+                guideTabRefs.current[1] = el;
+              }}
+              id="guide-tab-deployment"
+              type="button"
+              role="tab"
+              aria-selected={guideTab === 'deployment'}
+              aria-controls="guide-panel-deployment"
+              tabIndex={guideTab === 'deployment' ? 0 : -1}
+              onClick={() => setGuideTab('deployment')}
+              onKeyDown={(e) => handleGuideTabKeyDown(e, 1)}
+              className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                guideTab === 'deployment'
+                  ? 'bg-white text-stone-900 shadow-sm border border-stone-200/80'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              02. 部署模式：容器进程内 vs 集中式 RDS
+            </button>
+          </div>
+
+          {guideTab === 'scenarios' ? (
+            <div
+              id="guide-panel-scenarios"
+              role="tabpanel"
+              aria-labelledby="guide-tab-scenarios"
+              tabIndex={0}
+              className="bg-white border border-stone-200 rounded-lg p-6 sm:p-8 space-y-8 focus-visible:outline-none"
+            >
+              {/* 3 Golden Fit Rules */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8 border-b border-stone-200">
+                {GOLDEN_FIT_RULES.map((rule) => (
+                  <div key={rule.title}>
+                    <div className="font-mono text-lg sm:text-xl font-semibold text-amber-900 tabular-nums">
+                      {rule.metric}
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-stone-900">
+                      {rule.title}
+                    </div>
+                    <p className="mt-1.5 text-xs text-stone-600 leading-relaxed">
+                      <TermText text={rule.detail} />
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* 6 High-ROI Scenarios */}
+              <div>
+                <h3 className="font-editorial text-lg font-semibold text-stone-900 mb-5">
+                  六大高 ROI 推荐落地场景与配置范式
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
+                  {RECOMMENDED_SCENARIO_GUIDES.map((item) => (
+                    <div key={item.index} className="pt-4 border-t border-stone-200">
+                      <div className="text-xs font-mono text-amber-800">
+                        {item.index} · {item.targetScale}
+                      </div>
+                      <h4 className="mt-1 text-sm font-semibold text-stone-900">
+                        {item.title}
+                      </h4>
+                      <p className="mt-2 text-xs text-stone-700 leading-relaxed">
+                        <TermText text={item.stackRecipe} />
+                      </p>
+                      <p className="mt-2 text-xs font-medium text-amber-900">
+                        <TermText text={`收益：${item.expectedRoi}`} />
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4 Anti-Pattern Redlines */}
+              <div className="pt-6 border-t border-stone-200">
+                <h3 className="font-editorial text-lg font-semibold text-stone-900 mb-4">
+                  四大“明确不适用”反模式红线与替代引擎
+                </h3>
+                <div className="overflow-x-auto border border-stone-200 rounded-md">
+                  <table className="w-full text-left border-collapse min-w-[680px]">
+                    <thead>
+                      <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
+                        <th className="py-3 px-4 w-[30%]">禁区场景</th>
+                        <th className="py-3 px-4 w-[42%]">底层瓶颈原因</th>
+                        <th className="py-3 px-4 w-[28%]">推荐替代方案</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-200 text-xs text-stone-700">
+                      {ANTI_PATTERN_REDLINES.map((red) => (
+                        <tr key={red.scenario}>
+                          <td className="py-3 px-4 font-semibold text-stone-900">
+                            <TermText text={red.scenario} />
+                          </td>
+                          <td className="py-3 px-4 text-stone-600">
+                            <TermText text={red.reason} />
+                          </td>
+                          <td className="py-3 px-4 font-medium text-amber-900">
+                            <TermText text={red.alternative} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              id="guide-panel-deployment"
+              role="tabpanel"
+              aria-labelledby="guide-tab-deployment"
+              tabIndex={0}
+              className="bg-white border border-stone-200 rounded-lg p-6 sm:p-8 space-y-8 focus-visible:outline-none"
+            >
+              <div>
+                <h3 className="font-editorial text-lg font-semibold text-stone-900">
+                  容器进程内部署（In-Process）vs 集中式托管部署（如阿里云 RDS DuckDB）
+                </h3>
+                <p className="mt-1.5 text-sm text-stone-600 leading-relaxed">
+                  <TermText text="“容器进程内”是 DuckDB 最原生的云原生主流形态，适合对象存储湖仓与弹性批处理；“集中式 RDS DuckDB”则是专门解决存量事务库慢 SQL 与零改造 HTAP 的托管封装。" />
+                </p>
+              </div>
+
+              {/* Comparison Table */}
+              <div className="overflow-x-auto border border-stone-200 rounded-md">
+                <table className="w-full text-left border-collapse min-w-[680px]">
+                  <thead>
+                    <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
+                      <th className="py-3 px-4 w-[18%]">架构对比维度</th>
+                      <th className="py-3 px-4 w-[41%] text-amber-950 bg-amber-50/70">
+                        容器进程内部署（K8s Pod / Serverless）
+                      </th>
+                      <th className="py-3 px-4 w-[41%]">
+                        集中式服务部署（阿里云 RDS DuckDB / PG 插件）
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
+                    {DEPLOYMENT_MODE_COMPARISON.map((row) => (
+                      <tr key={row.dimension}>
+                        <td className="py-3.5 px-4 font-semibold text-stone-900 align-top">
+                          {row.dimension}
+                        </td>
+                        <td className="py-3.5 px-4 bg-amber-50/20 text-stone-800 align-top">
+                          <TermText text={row.inProcess} />
+                        </td>
+                        <td className="py-3.5 px-4 text-stone-700 align-top">
+                          <TermText text={row.centralized} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Dual-Mode Best Practice & Production Config Baseline */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-2">
+                <div className="lg:col-span-6 bg-[#F3EFE7] border border-stone-200 rounded-md p-5 space-y-3">
+                  <h4 className="text-sm font-semibold text-stone-900">
+                    企业推荐演进策略：混合双态架构
+                  </h4>
+                  <ul className="space-y-2 text-xs text-stone-700 leading-relaxed list-disc pl-4">
+                    <li>
+                      <span className="font-semibold text-stone-900">业务库旁路报表：</span>
+                      <TermText text="数据源在 MySQL/PG 且不想维护外部 ETL 时，直接挂接 RDS DuckDB 分析只读节点或启用 pg_duckdb。" />
+                    </li>
+                    <li>
+                      <span className="font-semibold text-stone-900">离线清洗与算法投研：</span>
+                      <TermText text="数据源在 OSS/S3 时，采用无状态 K8s Pod 进程内直读 Parquet/Iceberg，跑完即销毁实现极致 TCO。" />
+                    </li>
+                    <li>
+                      <span className="font-semibold text-stone-900">核心避坑红线：</span>
+                      <TermText text="切勿把共享 .duckdb 单文件挂在 NFS 上供多容器并发写入；亦不建议从零手搓“单机大服务”硬扛多用户随机并发写。" />
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="lg:col-span-6 border border-stone-200 rounded-md p-5">
+                  <h4 className="text-sm font-semibold text-stone-900 mb-3">
+                    生产环境强制配置基线
+                  </h4>
+                  <dl className="space-y-2.5 text-xs">
+                    {PRODUCTION_CONFIG_CHECKLIST.map((item) => (
+                      <div key={item.param} className="flex flex-col sm:flex-row sm:gap-3 pb-2 border-b border-stone-200/70 last:border-b-0 last:pb-0">
+                        <dt className="font-mono font-semibold text-amber-900 sm:w-32 shrink-0">
+                          {item.param}
+                        </dt>
+                        <dd className="text-stone-600 leading-relaxed">
+                          <TermText text={item.rule} />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Engine Positioning Comparison Table */}
+        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+          <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
+            <h3 className="font-editorial text-lg font-semibold text-stone-900">
+              主流数据引擎生态位对照矩阵
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[760px]">
+              <thead>
+                <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
+                  <th className="py-3.5 px-4 w-[16%]">架构评估维度</th>
+                  <th className="py-3.5 px-4 w-[22%] text-amber-950 bg-amber-50/70">
+                    DuckDB（进程内 OLAP）
+                  </th>
+                  <th className="py-3.5 px-4 w-[20%]">PostgreSQL（OLTP 行存）</th>
+                  <th className="py-3.5 px-4 w-[21%]">ClickHouse / Doris（服务化 OLAP）</th>
+                  <th className="py-3.5 px-4 w-[21%]">Spark / Trino（分布式集群）</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
+                {MATRIX_ROWS.map((row) => (
+                  <tr key={row.dimension} className="hover:bg-stone-50/70 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-stone-900 align-top">
+                      {row.dimension}
+                    </td>
+                    <td className="py-3.5 px-4 font-medium text-stone-900 bg-amber-50/30 align-top">
+                      <TermText text={row.duckdb} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-600 align-top">
+                      <TermText text={row.oltp} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-600 align-top">
+                      <TermText text={row.olapService} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-600 align-top">
+                      <TermText text={row.distributed} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* DuckDB Runtime Specifications & Capacity Boundaries */}
+        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+          <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
+            <h3 className="font-editorial text-lg font-semibold text-stone-900">
+              DuckDB 运行规格参数与工程容量边界
+            </h3>
+            <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+              <TermText text="涵盖元数据（Catalog）规模、单库与单字段上限、向量/Row Group 粒度、WAL 写入机制与并发锁边界；实际读写 MB/s 受限于 NVMe 磁盘、CPU 核数与网络 I/O，引擎不预设恒定带宽标称值。" />
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[820px]">
+              <thead>
+                <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
+                  <th className="py-3.5 px-4 w-[18%]">运行规格维度</th>
+                  <th className="py-3.5 px-4 w-[31%] text-amber-950 bg-amber-50/70">
+                    官方机制 / 默认规格
+                  </th>
+                  <th className="py-3.5 px-4 w-[35%]">性能表现、容量上限与治理建议</th>
+                  <th className="py-3.5 px-4 w-[16%]">官方出处</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
+                {RUNTIME_SPEC_PARAMETERS.map((row) => (
+                  <tr key={row.dimension} className="hover:bg-stone-50/70 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-stone-900 align-top">
+                      <TermText text={row.dimension} />
+                    </td>
+                    <td className="py-3.5 px-4 font-medium text-stone-900 bg-amber-50/20 align-top">
+                      <TermText text={row.specAndDefault} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-600 align-top">
+                      <TermText text={row.performanceAndBoundary} />
+                    </td>
+                    <td className="py-3.5 px-4 align-top">
+                      <a
+                        href={row.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 hover:text-amber-700 underline underline-offset-4"
+                      >
+                        <span>{row.sourceLabel}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Enterprise & Domestic Cloud DB Connectivity Matrix */}
+        <div className="bg-white border border-stone-200 rounded-lg overflow-hidden mb-12">
+          <div className="px-6 py-4 border-b border-stone-200 bg-[#FBF9F5]">
+            <h3 className="font-editorial text-lg font-semibold text-stone-900">
+              企业与信创数据库生态连通性矩阵（GaussDB · PolarDB · TDSQL · 通用协议）
+            </h3>
+            <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+              <TermText text="汇总 DuckDB 与主流国产云数据库及商业信创库的协议适配边界、认证与分片注意事项及生产级旁路推荐。" />
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
+                  <th className="py-3.5 px-4 w-[20%]">数据库与云生态</th>
+                  <th className="py-3.5 px-4 w-[26%]">协议与连接方式</th>
+                  <th className="py-3.5 px-4 w-[27%]">认证 / 分片 / 精度注意事项</th>
+                  <th className="py-3.5 px-4 w-[27%] text-amber-950 bg-amber-50/70">
+                    推荐生产接入路径
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
+                {ENTERPRISE_DB_CONNECTIVITY_MATRIX.map((row) => (
+                  <tr key={row.database} className="hover:bg-stone-50/70 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-stone-900 align-top">
+                      <TermText text={row.database} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-700 align-top">
+                      <TermText text={row.protocolAndConnector} />
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-600 align-top">
+                      <TermText text={row.keyCaveats} />
+                    </td>
+                    <td className="py-3.5 px-4 font-medium text-stone-900 bg-amber-50/30 align-top">
+                      <TermText text={row.recommendedPattern} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Interactive Enterprise Readiness Advisor */}
+        <div className="bg-white border border-stone-200 rounded-lg p-6 sm:p-8">
+          <div className="pb-6 border-b border-stone-200 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h3 className="font-editorial text-xl font-semibold text-stone-900">
+                企业架构契合度交互评估清单
+              </h3>
+              <p className="mt-1.5 text-sm text-stone-600">
+                勾选贵司业务系统的真实约束条件，实时生成落地建议与生产治理要点：
+              </p>
+            </div>
+            {checkedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCheckedIds([])}
+                className="px-3 py-1.5 text-xs font-medium text-stone-700 bg-[#F3EFE7] hover:bg-stone-200/70 border border-stone-300 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                清空重选
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6 items-start">
+            {/* Checkable Criteria List */}
+            <div className="lg:col-span-7 space-y-3">
+              {READINESS_CRITERIA.map((criterion) => {
+                const isChecked = checkedIds.includes(criterion.id);
+                return (
+                  <button
+                    key={criterion.id}
+                    type="button"
+                    onClick={() => toggleCriterion(criterion.id)}
+                    aria-pressed={isChecked}
+                    className={`w-full text-left p-4 rounded-md border transition-colors flex items-start gap-3.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                      isChecked
+                        ? 'bg-[#F3EFE7] border-stone-400'
+                        : 'bg-[#FBF9F5] border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    {isChecked ? (
+                      <CheckSquare
+                        className="w-4 h-4 text-amber-800 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Square
+                        className="w-4 h-4 text-stone-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div>
+                      <div className="text-sm font-semibold text-stone-900">
+                        {criterion.label}
+                      </div>
+                      <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                        {criterion.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Live Verdict Card */}
+            <div className="lg:col-span-5 bg-[#F3EFE7] border border-stone-200 rounded-lg p-6">
+              <div className="text-xs font-medium text-amber-900">
+                {assessment.badgeText}
+              </div>
+              <h4 className="mt-1.5 font-editorial text-lg font-semibold text-stone-900">
+                {assessment.tier}
+              </h4>
+              <p className="mt-3 text-xs sm:text-[13px] text-stone-700 leading-relaxed">
+                <TermText text={assessment.summary} />
+              </p>
+
+              <div className="mt-5 pt-5 border-t border-stone-200">
+                <div className="text-xs font-semibold text-stone-800 mb-3">
+                  关键生产治理清单
+                </div>
+                <ul className="space-y-2.5 text-xs text-stone-600 leading-relaxed list-disc pl-4">
+                  {assessment.actions.map((act) => (
+                    <li key={act}>
+                      <TermText text={act} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Institutional Footnotes & Citations */}
+        <div className="mt-14 pt-8 border-t border-stone-200">
+          <h3 className="text-xs font-semibold tracking-wider text-stone-500 mb-4">
+            研究方法论与文献注释
+          </h3>
+          <ol className="space-y-3 text-xs text-stone-600 leading-relaxed">
+            {FOOTNOTES.map((note) => (
+              <li key={note.id} className="flex gap-2.5">
+                <span className="font-mono text-stone-400 shrink-0">[{note.id}]</span>
+                <div>
+                  <span className="font-semibold text-stone-800 mr-1.5">
+                    【{note.sourceType}】
+                  </span>
+                  <span>{note.text}</span>
+                  {note.url && (
+                    <a
+                      href={note.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 ml-2 text-amber-800 hover:text-amber-700 font-medium underline underline-offset-4"
+                    >
+                      <span>{note.urlLabel ?? note.url}</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+};
