@@ -41,7 +41,7 @@ export const APPENDIX_TOPICS: DeepDiveTopic[] = [
         step: 'Step 02',
         name: 'SwiftLake 式 SCD2 拉链与快照核对',
         detail:
-          '参考 Arcesium 开源的 SwiftLake 模式：无状态单容器（ECS/Lambda）通过 Java 嵌入 DuckDB 对接 Apache Iceberg，以快照隔离方式执行批量 Merge（SCD Type 1/2），兼顾事务一致性与单节点高吞吐。',
+          '参考 Arcesium 开源的 SwiftLake 模式：在 Java 应用进程内嵌入 DuckDB 对接 Apache Iceberg，以快照隔离方式执行批量 Merge（SCD Type 1/2）与 Hidden Partitioning 写入，兼顾事务一致性与单节点高吞吐。',
       },
       {
         step: 'Step 03',
@@ -53,7 +53,7 @@ export const APPENDIX_TOPICS: DeepDiveTopic[] = [
     engineeringPrinciples: [
       {
         heading: '严禁使用 FLOAT/DOUBLE 核算金额，且必须先按业务主键聚合',
-        body: '金融对账必须全链路强制使用定点数 DECIMAL(18, 4) 或整数分（BIGINT），禁止使用 64 位 hash() 指纹替代精确金额比较；JOIN 前须先按真实业务对账键聚合防多对多放大。',
+        body: '金融对账必须全链路强制使用定点数 DECIMAL(18, 4) 或整数分（BIGINT/HUGEINT），禁止使用 64 位 hash() 指纹替代精确金额比较；JOIN 前须先按真实业务对账键聚合防多对多放大。',
       },
       {
         heading: '基于 Iceberg Time Travel 的快照追溯',
@@ -67,14 +67,14 @@ export const APPENDIX_TOPICS: DeepDiveTopic[] = [
     codeTitle: '跨账本精确聚合核对 SQL 范式（先按对账键汇总，显式分→元 DECIMAL 换算）',
     codeLang: 'SQL',
     codeSnippet: `-- 内部总账（Internal Ledger）与外部托管行回单（Custodian）双向精确核对
--- 注：原始流水字段为整数分（*_cents），聚合时显式除以 100.0 转为 DECIMAL(18,2) 元口径
+-- 注：sum(amount_cents) 返回 HUGEINT 防溢出；通过 ::DECIMAL(38,0) * 0.01::DECIMAL(3,2) 全程定点换算（禁止 / 100.0 走 DOUBLE 丢精度）
 WITH internal_agg AS (
   SELECT
     account_id,
     trade_date,
     security_id,
-    sum(amount_cents)::BIGINT AS int_cents,
-    (sum(amount_cents) / 100.0)::DECIMAL(18, 2) AS int_amount_usd
+    sum(amount_cents) AS int_cents,
+    (sum(amount_cents)::DECIMAL(38, 0) * 0.01::DECIMAL(3, 2))::DECIMAL(18, 2) AS int_amount_usd
   FROM iceberg_scan('s3://fin-lake/internal_ledger')
   WHERE trade_date = DATE '2026-11-25'
   GROUP BY ALL
@@ -84,8 +84,8 @@ external_agg AS (
     account_id,
     trade_date,
     security_id,
-    sum(settled_cents)::BIGINT AS ext_cents,
-    (sum(settled_cents) / 100.0)::DECIMAL(18, 2) AS ext_amount_usd
+    sum(settled_cents) AS ext_cents,
+    (sum(settled_cents)::DECIMAL(38, 0) * 0.01::DECIMAL(3, 2))::DECIMAL(18, 2) AS ext_amount_usd
   FROM read_parquet('s3://custodian-feeds/2026-11-25/*.parquet')
   GROUP BY ALL
 )
@@ -209,55 +209,56 @@ feature_arrow = duckdb.sql("""
     subtitle: '合并解析 MySQL Binlog 同步（AliSQL）与 PolarDB for DuckDB 列存/冷热分层/物化视图/DBStack 可行性',
     leadSummary:
       '阿里云 RDS DuckDB 体系包含 MySQL 路线（AliSQL-DuckDB，通过 ENGINE = DuckDB 与 Row Binlog 回放实现慢 SQL 旁路）与 PostgreSQL 路线（即 PolarDB for DuckDB，将 DuckDB 向量化列存融入共享存储与冷热分区体系）。配合开源 pg_duckdb，共同构成不依赖重型外部 ETL 的企业级 HTAP 路径；政企私有化采纳 PolarDB 方案前需重点评估 DBStack 底座可行性。',
-    referenceCases: '阿里云 RDS DuckDB（AliSQL 官方工程） · 阿里云 PolarDB for DuckDB（公开：地平线智驾标签挖掘；厂商参考：Oracle替换/司法/粮油/Mongo+CK收敛/RoaringBitmap） · pg_duckdb',
+    referenceCases: '阿里云 AliSQL-DuckDB（官方 GitHub Wiki，内嵌 v1.5.2-dev736） · PolarDB PG DuckDB 列存（官方文档 USING duckdb / polar_csi） · 方案交流口径（待独立核验：Oracle/司法/智驾/粮油/Mongo+CK/RoaringBitmap） · pg_duckdb',
     architectureStages: [
       {
         step: 'MySQL 路线 · AliSQL',
-        name: 'ENGINE = DuckDB + Row Binlog + Delete Bitmap',
+        name: 'ENGINE = DuckDB + Row Binlog 同步与批处理参数（v1.5.2-dev736）',
         detail:
-          'AliSQL 利用 MySQL 可插拔存储引擎接口与 GTID Row Binlog 实现主从行列同步：新增先落 LocalStorage 并在积满 122,880 行 Row Group 后乐观汇入；面对 UPDATE/DELETE 写入持久化 Delete Bitmap（Tombstone）配合 MVCC 快照与后台 Compaction，原生承接 RDS MySQL 慢 SQL 分流。',
+          'AliSQL-DuckDB（基于 DuckDB v1.5.2-dev736 内嵌快照，非 1.5.5）通过 MySQL 可插拔存储引擎接口与 Row Binlog 实现主从行列同步；官方 Wiki 核实提供 duckdb_dml_in_batch、duckdb_data_import_mode、duckdb_update_modified_column_only 与 duckdb_sql_normalization（默认 OFF）等核心参数，承接慢 SQL 分流。',
       },
       {
         step: 'PG 路线 · PolarDB',
-        name: '慢 SQL · 2000 字段宽表 · 冷分区降本至 30% · 物化视图与圈人',
+        name: '官方文档（USING duckdb / polar_csi）与交流口径区分',
         detail:
-          'PolarDB for DuckDB 作为 RDS DuckDB 的 PG 分支，覆盖六大场景：① 慢 SQL 原位加速；② 宽表裁剪（注：厂商方案提示宽表限制 2,000 字段，而 PG 原生行存物理上限约 250–1,600 列，超限须用 DuckDB 列存表或拆表）；③ 分区表 + 列存索引冷热 HTAP；④ 冷分区归档 OSS 仅留列存（厂商参考口径降本至约 30%，视存储介质而定）；⑤ 时序算子；⑥ 列存物化视图与增量物化视图（DIMV）及 RoaringBitmap 人群圈选。',
+          '阿里云公开文档已核实 PolarDB PG 支持 DuckDB 列存表（CREATE TABLE ... USING duckdb，依赖 polar_csi 与 wal_level = logical），面向混合 DML 与复杂分析扫描。而「2,000 字段宽表上限」「冷分区降本至约 30%」「增量物化视图（DIMV）」「时序算子」及「RoaringBitmap 人群圈选」均属【待核验方案交流口径（未见公开独立官方文档）】，立项须以实际发布版本实测为准。',
       },
       {
-        step: '案例版图与 DBStack',
-        name: '行业案例证据分级 + DBStack 专有云可行性评估',
+        step: '案例边界与 DBStack',
+        name: '待核验交流案例版图 + DBStack 专有云可行性评估',
         detail:
-          '公开案例已见智驾数据标签挖掘（注：常见误写“指甲”即“智驾”，地平线等通过 PolarDB+DuckDB/IMCI 加速海量感知标签检索）；厂商方案参考涵盖 Oracle 数仓 AP 转 TP、司法大数据规则挖掘、快消粮油亚秒级营销及 MongoDB + ClickHouse 收敛。私有化依赖 DBStack 底座时，可行性取决于专有云版本是否已同步该插件及机房是否具备专有云 OSS 配套。',
+          '方案交流提及的 Oracle 数仓 AP 转 TP、司法大数据挖掘、智驾数据标签挖掘、快消粮油亚秒级营销及 MongoDB + ClickHouse 收敛目前均为【待核验交流口径（未见公开独立 DuckDB 专项审计）】。私有化依赖 DBStack 底座时，须先查验专有云发行清单是否已包含对应列存插件，并核实机房是否具备专有云 OSS 配套。',
       },
     ],
     engineeringPrinciples: [
       {
-        heading: 'Delete Bitmap 与 GTID 幂等回放机制（AliSQL）',
-        body: '列存 UPDATE 等价于旧行打 Delete Bitmap 标记 + 追加新行；主库提交 Row Binlog 后只读分析节点按 GTID 幂等应用，并借助 duckdb_sql_normalization 适配方言（官方提示语法与 InnoDB 非 100% 一致，迁移前须比对）。',
+        heading: 'GTID Row Binlog 同步与方言适配边界（AliSQL）',
+        body: 'AliSQL 官方 Wiki 明确指出：ENGINE = DuckDB 借助 Row Binlog 同步至只读分析节点，并提供 duckdb_dml_in_batch 与 duckdb_sql_normalization（默认 OFF）进行批写入及 SQL 规范化；官方同时声明其语义并非与 InnoDB 100% 一致，迁移前须完整比对。',
       },
       {
         heading: 'DBStack 专有云可行性核验 1：版本对齐与 OSS 硬件底座',
-        body: 'DBStack 发行版通常滞后公有云 1–2 个周期，立项前须确认拟购 DBStack 已包含 PolarDB PG DuckDB 列存、增量物化视图（DIMV）及 RoaringBitmap 授权；且“冷分区降本至 30%”高度依赖专有云 OSS 对象存储层，纯全闪 SAN 机房难以兑现同等级降本。',
+        body: '交流口径常提示 DBStack 发行版会滞后公有云发布节奏（非固定周期保证），立项前须与厂商核对目标 DBStack 版本是否已集成 USING duckdb / polar_csi 及物化视图等插件；且冷分区归档降本高度依赖专有云 OSS 对象存储层，纯全闪 SAN 机房难以兑现同等级降本。',
       },
       {
-        heading: 'DBStack 专有云可行性核验 2：RO 算力隔离与 2,000 列 PoC',
-        body: '宽表扫描、RoaringBitmap 集合运算与物化视图刷新消耗大量内存带宽，须拆出独立只读分析节点（RO）严防反噬 TP 主库；并用真实脱敏宽表实测 1,600–2,000 列边界、物化视图刷新延迟与亚秒级 SLA（并与开源 pg_duckdb 逻辑复制路径做选型对照）。',
+        heading: 'DBStack 专有云可行性核验 2：RO 算力隔离与宽表 PoC',
+        body: '宽表扫描、集合运算与物化视图刷新消耗大量内存带宽，须拆出独立只读分析节点（RO）严防反噬 TP 主库；并用真实脱敏宽表实测规避 PG 行存 ~1,600 列上限后的读写 SLA（并与开源 pg_duckdb 逻辑复制路径做选型对照）。',
       },
     ],
-    codeTitle: 'RDS DuckDB（AliSQL MySQL / PolarDB PG）与 pg_duckdb 协同范式',
+    codeTitle: 'RDS DuckDB（AliSQL / PolarDB 官方 USING duckdb）与 pg_duckdb 协同范式',
     codeLang: 'SQL',
-    codeSnippet: `-- 方案 A：阿里云 RDS MySQL (AliSQL-DuckDB) 只读节点 —— Row Binlog 幂等同步
+    codeSnippet: `-- 方案 A：阿里云 RDS MySQL (AliSQL-DuckDB，Wiki 说明 duckdb_sql_normalization 默认 OFF)
 SET SESSION duckdb_sql_normalization = ON;
 SELECT merchant_category, date_trunc('day', settle_time) AS biz_day, sum(fee_amount) AS total_fee
 FROM prod_ledger.settlement_orders
 WHERE settle_time >= NOW() - INTERVAL 30 DAY
 GROUP BY 1, 2;
 
--- 方案 B：阿里云 RDS DuckDB 体系之 PolarDB PG（冷热分区 / USING duckdb / 增量物化视图 / RoaringBitmap 概念范式）
+-- 方案 B：阿里云 PolarDB PG 官方文档核实语法（依赖 polar_csi 与 wal_level = logical）
 CREATE TABLE adas_perception_tags (
   frame_ts TIMESTAMPTZ, clip_id TEXT, weather_tag TEXT, corner_case TEXT
-) USING duckdb;  -- 智驾/时序/超宽表（规避 PG 1,600 行存列上限）
+) USING duckdb;  -- 面向分析扫描的 DuckDB 列存表；RoaringBitmap/DIMV 函数接口请以实装版本手册为准
 
+-- （概念示意 · 需核实具体插件函数名）RoaringBitmap 标签人群交集运算模式：
 SELECT rb_cardinality(
   rb_and(
     (SELECT user_bitmap FROM segment_bitmaps WHERE tag_name = 'fmcg_grain_oil_buyer'),

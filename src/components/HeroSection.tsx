@@ -61,13 +61,13 @@ export const HeroSection: React.FC = () => {
             <figure className="flex-1 flex flex-col bg-[#F3EFE7] border border-stone-200 rounded-lg overflow-hidden p-4">
               <div className="relative flex-1 min-h-[300px] rounded overflow-hidden bg-[#FBF9F5] border border-stone-200/80 p-3 flex items-center justify-center">
                 <svg
-                  viewBox="0 0 460 360"
+                  viewBox="0 0 460 368"
                   role="img"
                   aria-labelledby="fig1-svg-title"
-                  className="w-full h-auto max-h-[360px]"
+                  className="w-full h-auto max-h-[368px]"
                 >
                   <title id="fig1-svg-title">
-                    DuckDB 进程内向量化执行管线：2048行向量、Morsel调度、Zero-Copy Arrow与对象存储交互架构图
+                    DuckDB 进程内向量化执行管线：2048行向量、Morsel调度、Zero-Copy Arrow与外部数据源交互架构图
                   </title>
                   <defs>
                     <marker
@@ -95,91 +95,90 @@ export const HeroSection: React.FC = () => {
                   </defs>
 
                   {/* Layer 1 (Top): Zero-Copy Host Runtime */}
-                  <rect x="20" y="16" width="420" height="72" rx="6" fill="#FFFFFF" stroke="#D6D3D1" strokeWidth="1.2" />
-                  <text x="34" y="36" fontSize="10" fontWeight="600" fill="#78716C" fontFamily="monospace">
-                    HOST APPLICATION PROCESS (零网络边界 · 同进程内存空间)
+                  <rect x="16" y="12" width="428" height="74" rx="6" fill="#FFFFFF" stroke="#D6D3D1" strokeWidth="1.2" />
+                  <text x="28" y="32" fontSize="11" fontWeight="600" fill="#57534E" fontFamily="monospace">
+                    HOST PROCESS (零网络边界 · 同进程内存)
                   </text>
-                  <rect x="34" y="45" width="122" height="32" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="95" y="65" textAnchor="middle" fontSize="11" fontWeight="600" fill="#1C1917">
+                  <rect x="28" y="42" width="126" height="34" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="91" y="63" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     Python / PyTorch
                   </text>
-                  <rect x="169" y="45" width="122" height="32" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="230" y="65" textAnchor="middle" fontSize="11" fontWeight="600" fill="#1C1917">
+                  <rect x="167" y="42" width="126" height="34" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="230" y="63" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     Java / SwiftLake
                   </text>
-                  <rect x="304" y="45" width="122" height="32" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="365" y="65" textAnchor="middle" fontSize="11" fontWeight="600" fill="#1C1917">
+                  <rect x="306" y="42" width="126" height="34" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="369" y="63" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     Browser Wasm
                   </text>
 
                   {/* Bidirectional Arrow Zero-Copy */}
-                  <line x1="230" y1="118" x2="230" y2="91" stroke="#92400E" strokeWidth="1.8" markerEnd="url(#arrow-amber)" />
-                  <rect x="122" y="96" width="216" height="18" rx="3" fill="#FEF3C7" stroke="#D97706" strokeWidth="0.8" />
-                  <text x="230" y="108" textAnchor="middle" fontSize="10" fontWeight="600" fill="#78350F" fontFamily="monospace">
+                  <line x1="230" y1="120" x2="230" y2="89" stroke="#92400E" strokeWidth="1.8" markerEnd="url(#arrow-amber)" />
+                  <rect x="108" y="94" width="244" height="20" rx="3" fill="#FEF3C7" stroke="#D97706" strokeWidth="0.9" />
+                  <text x="230" y="108" textAnchor="middle" fontSize="11" fontWeight="600" fill="#78350F" fontFamily="monospace">
                     Apache Arrow Zero-Copy Pointer
                   </text>
 
                   {/* Layer 2 (Center): DuckDB Vectorized Engine */}
-                  <rect x="20" y="122" width="420" height="130" rx="6" fill="#F5EFE6" stroke="#B45309" strokeWidth="1.5" />
-                  <text x="34" y="143" fontSize="11" fontWeight="700" fill="#78350F">
+                  <rect x="16" y="122" width="428" height="134" rx="6" fill="#F5EFE6" stroke="#B45309" strokeWidth="1.5" />
+                  <text x="28" y="143" fontSize="11.5" fontWeight="700" fill="#78350F">
                     DuckDB 1.5.5 进程内向量化执行引擎
                   </text>
-                  <text x="426" y="143" textAnchor="end" fontSize="10" fill="#92400E" fontFamily="monospace">
+                  <text x="432" y="143" textAnchor="end" fontSize="11" fill="#92400E" fontFamily="monospace">
                     Morsel-Driven · SIMD
                   </text>
 
-                  {/* DataChunk 2048 Vector Block */}
-                  <rect x="34" y="154" width="256" height="52" rx="4" fill="#FFFFFF" stroke="#D6D3D1" />
-                  <text x="44" y="172" fontSize="11" fontWeight="600" fill="#1C1917">
-                    列式 DataChunk（固定 2,048 行）
+                  {/* DataChunk 2048 Vector Block (L1 Cache 16KB neatly inside) */}
+                  <rect x="28" y="154" width="264" height="54" rx="4" fill="#FFFFFF" stroke="#D6D3D1" />
+                  <text x="38" y="172" fontSize="11.5" fontWeight="600" fill="#1C1917">
+                    列式 DataChunk（2,048 行）
                   </text>
-                  {/* Tiny vector columns */}
-                  <rect x="44" y="180" width="52" height="16" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.7" />
-                  <rect x="102" y="180" width="52" height="16" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.7" />
-                  <rect x="160" y="180" width="52" height="16" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.7" />
-                  <text x="220" y="192" fontSize="9.5" fill="#57534E" fontFamily="monospace">
-                    → L1 Cache 16KB
+                  <rect x="38" y="182" width="44" height="17" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.8" />
+                  <rect x="88" y="182" width="44" height="17" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.8" />
+                  <rect x="138" y="182" width="44" height="17" rx="2" fill="#FDE68A" stroke="#D97706" strokeWidth="0.8" />
+                  <text x="282" y="194" textAnchor="end" fontSize="11" fontWeight="600" fill="#57534E" fontFamily="monospace">
+                    L1 Cache 16KB
                   </text>
 
                   {/* Out-of-Core Spill Box */}
-                  <rect x="300" y="154" width="126" height="52" rx="4" fill="#FFFFFF" stroke="#D6D3D1" />
-                  <text x="363" y="172" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C1917">
+                  <rect x="302" y="154" width="130" height="54" rx="4" fill="#FFFFFF" stroke="#D6D3D1" />
+                  <text x="367" y="172" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     NVMe 磁盘溢写
                   </text>
-                  <text x="363" y="188" textAnchor="middle" fontSize="9.5" fill="#57534E" fontFamily="monospace">
-                    Out-of-Core Spill
+                  <text x="367" y="188" textAnchor="middle" fontSize="11" fill="#57534E" fontFamily="monospace">
+                    Out-of-Core
                   </text>
-                  <text x="363" y="200" textAnchor="middle" fontSize="9" fill="#78716C">
+                  <text x="367" y="202" textAnchor="middle" fontSize="11" fill="#78716C">
                     Sort / Hash 缓冲
                   </text>
 
                   {/* Footer bar inside engine */}
-                  <rect x="34" y="214" width="392" height="26" rx="4" fill="#1C1917" />
-                  <text x="230" y="231" textAnchor="middle" fontSize="10" fill="#FDE68A" fontFamily="monospace">
-                    k-Way Merge Sort · AES-256-GCM · Zone Map Pruning · ASOF JOIN
+                  <rect x="28" y="216" width="404" height="28" rx="4" fill="#1C1917" />
+                  <text x="230" y="234" textAnchor="middle" fontSize="11" fill="#FDE68A" fontFamily="monospace">
+                    k-Way Sort · AES-256 · Zone Map · ASOF JOIN
                   </text>
 
                   {/* Arrow Storage -> Engine */}
-                  <line x1="230" y1="280" x2="230" y2="255" stroke="#57534E" strokeWidth="1.8" markerEnd="url(#arrow-stone)" />
-                  <text x="240" y="272" fontSize="9.5" fill="#57534E" fontFamily="monospace">
-                    HTTP Range 列裁剪 / 统计跳过
+                  <line x1="230" y1="286" x2="230" y2="259" stroke="#57534E" strokeWidth="1.8" markerEnd="url(#arrow-stone)" />
+                  <text x="240" y="276" fontSize="11" fill="#57534E" fontFamily="monospace">
+                    HTTP Range / 统计裁剪
                   </text>
 
-                  {/* Layer 3 (Bottom): Open Storage Formats */}
-                  <rect x="20" y="284" width="420" height="60" rx="6" fill="#FFFFFF" stroke="#D6D3D1" strokeWidth="1.2" />
-                  <text x="34" y="303" fontSize="10" fontWeight="600" fill="#78716C" fontFamily="monospace">
-                    OBJECT STORAGE / LOCAL LAKEHOUSE (S3 · OSS · .duckdb)
+                  {/* Layer 3 (Bottom): Storage & External Data Sources */}
+                  <rect x="16" y="290" width="428" height="66" rx="6" fill="#FFFFFF" stroke="#D6D3D1" strokeWidth="1.2" />
+                  <text x="28" y="310" fontSize="11" fontWeight="600" fill="#57534E" fontFamily="monospace">
+                    STORAGE &amp; EXTERNAL DATA SOURCES (S3 · OSS · .duckdb)
                   </text>
-                  <rect x="34" y="311" width="122" height="24" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="95" y="327" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C1917">
+                  <rect x="28" y="319" width="126" height="27" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="91" y="337" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     Parquet / ZSTD
                   </text>
-                  <rect x="169" y="311" width="122" height="24" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="230" y="327" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C1917">
+                  <rect x="167" y="319" width="126" height="27" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="230" y="337" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     Iceberg / DuckLake
                   </text>
-                  <rect x="304" y="311" width="122" height="24" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="365" y="327" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C1917">
+                  <rect x="306" y="319" width="126" height="27" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="369" y="337" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#1C1917">
                     PG / MySQL ATTACH
                   </text>
                 </svg>

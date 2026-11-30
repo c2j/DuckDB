@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TopNav, ReportViewMode } from './components/TopNav';
 import { HeroSection } from './components/HeroSection';
+import { ExecutiveSummarySection } from './components/ExecutiveSummarySection';
 import { ArchitectureSection } from './components/ArchitectureSection';
 import { BenchmarkAndTcoSection } from './components/BenchmarkAndTcoSection';
 import { EnterpriseScenariosSection } from './components/EnterpriseScenariosSection';
@@ -12,14 +13,52 @@ import { GlossarySection } from './components/GlossarySection';
 import { GlossaryProvider } from './components/GlossaryContext';
 import { ExportBriefModal } from './components/ExportBriefModal';
 
+function getInitialViewFromUrl(): ReportViewMode {
+  if (typeof window === 'undefined') return 'full';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('view') === 'finance' ? 'finance' : 'full';
+}
+
 export default function App() {
-  const [activeView, setActiveView] = useState<ReportViewMode>('full');
+  const [activeView, setActiveView] = useState<ReportViewMode>(getInitialViewFromUrl);
   const [exportOpen, setExportOpen] = useState(false);
+  const scrollTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveView(getInitialViewFromUrl());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSelectView = (view: ReportViewMode, anchorId?: string) => {
     setActiveView(view);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (view === 'finance') {
+          url.searchParams.set('view', 'finance');
+        } else {
+          url.searchParams.delete('view');
+        }
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      } catch {
+        // Ignore history mutation errors when opened from restricted file:// or sandboxed origins
+      }
+    }
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
     if (anchorId) {
-      window.setTimeout(() => {
+      scrollTimerRef.current = window.setTimeout(() => {
+        scrollTimerRef.current = null;
         const el = document.getElementById(anchorId);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth' });
@@ -65,6 +104,7 @@ export default function App() {
             ) : (
               <>
                 <HeroSection />
+                <ExecutiveSummarySection />
                 <ArchitectureSection />
                 <BenchmarkAndTcoSection />
                 <EnterpriseScenariosSection />

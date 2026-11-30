@@ -1,6 +1,6 @@
 import React, { useId, useMemo } from 'react';
 import { GLOSSARY_TERMS, GlossaryTerm } from '../data/glossaryData';
-import { useGlossary } from './GlossaryContext';
+import { useGlossaryActions } from './GlossaryContext';
 
 interface TermTextProps {
   text: string;
@@ -39,11 +39,10 @@ const TERM_REGEX = new RegExp(`(${patternParts.join('|')})`, 'gi');
 export const TermText: React.FC<TermTextProps> = React.memo(({ text }) => {
   const baseId = useId();
   const {
-    activeTooltipTriggerId,
     jumpToTerm,
     scheduleHoverPreview,
     cancelHoverPreview,
-  } = useGlossary();
+  } = useGlossaryActions();
 
   const parts = useMemo(() => (text ? text.split(TERM_REGEX) : []), [text]);
 
@@ -58,14 +57,12 @@ export const TermText: React.FC<TermTextProps> = React.memo(({ text }) => {
           return <React.Fragment key={idx}>{part}</React.Fragment>;
         }
         const triggerId = `${baseId}-${matchedTerm.id}-${idx}`;
-        const isDescribed = activeTooltipTriggerId === triggerId;
 
         return (
           <a
             key={triggerId}
             href={`#term-${matchedTerm.id}`}
             aria-label={`查看术语解释：${matchedTerm.term}（悬停或聚焦 2 秒预览，点击跳转）`}
-            aria-describedby={isDescribed ? 'glossary-hover-tooltip' : undefined}
             onMouseEnter={(e) =>
               scheduleHoverPreview(matchedTerm, e.currentTarget, triggerId)
             }

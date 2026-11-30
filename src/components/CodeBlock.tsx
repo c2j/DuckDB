@@ -5,6 +5,7 @@ import { useCopy } from '../hooks/useCopy';
 interface CodeBlockProps {
   title: string;
   code: string;
+  language?: string;
   copyLabel?: string;
   titleClassName?: string;
 }
@@ -12,6 +13,7 @@ interface CodeBlockProps {
 export const CodeBlock: React.FC<CodeBlockProps> = ({
   title,
   code,
+  language,
   copyLabel = '复制代码',
   titleClassName = 'text-xs font-mono text-stone-300 truncate',
 }) => {
@@ -20,7 +22,14 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   return (
     <div className="bg-[#1C1917] text-stone-100 rounded-md border border-stone-800 overflow-hidden">
       <div className="flex items-center justify-between gap-4 px-4 py-2.5 bg-[#262220] border-b border-stone-800">
-        <span className={titleClassName}>{title}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          {language && (
+            <span className="text-[10px] font-mono uppercase tracking-wide text-amber-400/90 shrink-0">
+              {language}
+            </span>
+          )}
+          <span className={titleClassName}>{title}</span>
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           {copyError && (
             <span

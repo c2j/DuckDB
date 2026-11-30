@@ -3,7 +3,8 @@ import {
   FINANCE_CASE_STUDIES,
   FINANCE_SUBSECTOR_MATRIX,
 } from '../data/financeCasesData';
-import { AlertTriangle, Landmark } from 'lucide-react';
+import { EVIDENCE_TIER_LEGEND } from '../data/reportData';
+import { AlertTriangle, ExternalLink, Landmark } from 'lucide-react';
 import { TermText } from './TermText';
 import { CodeBlock } from './CodeBlock';
 
@@ -72,6 +73,14 @@ export const FinanceCasesSection: React.FC<FinanceCasesSectionProps> = ({
             <p className="mt-3 text-[15px] text-stone-600 leading-relaxed">
               <TermText text="金融场景对计算精度、处理时效与合规隔离要求严苛。以下按证据来源分级梳理 5 组典型实践与生态示范，涵盖 Arcesium SwiftLake 开源架构、MotherDuck 自报案例（Byzfunder / FinQore / ATM.com）、量化与 ISO 20022 工具能力以及 AliSQL / pg_duckdb 参考拓扑。" />
             </p>
+            <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3.5 border-t border-stone-200/80 text-xs">
+              {EVIDENCE_TIER_LEGEND.map((item) => (
+                <div key={item.tier} className="space-y-0.5">
+                  <dt className="font-mono font-semibold text-amber-900">{item.tier}</dt>
+                  <dd className="text-[11px] text-stone-600 leading-relaxed">{item.meaning}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
           {standaloneMode && onBackToFullReport && (
@@ -103,7 +112,7 @@ export const FinanceCasesSection: React.FC<FinanceCasesSectionProps> = ({
                 role="tab"
                 type="button"
                 aria-selected={isSelected}
-                aria-controls={`fin-panel-${item.id}`}
+                aria-controls={isSelected ? `fin-panel-${item.id}` : undefined}
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => {
                   setActiveCaseId(item.id);
@@ -139,8 +148,20 @@ export const FinanceCasesSection: React.FC<FinanceCasesSectionProps> = ({
               <span aria-hidden="true">·</span>
               <span>{activeCase.subSector}</span>
             </div>
-            <div className="mt-1.5 font-mono text-[11px] text-amber-800">
-              证据级别：[{activeCase.evidenceTier}]
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-amber-800">
+              <span>证据级别：[{activeCase.evidenceTier}]</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span className="text-stone-500">核验于 {activeCase.verifiedAt}</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <a
+                href={activeCase.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-sans font-medium text-amber-800 hover:text-amber-700 underline underline-offset-4"
+              >
+                <span>{activeCase.sourceLabel}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
             </div>
             <h3 className="mt-2 font-editorial text-xl sm:text-2xl font-semibold text-stone-900 text-balance">
               {activeCase.headline}

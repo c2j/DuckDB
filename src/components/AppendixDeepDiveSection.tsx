@@ -64,7 +64,7 @@ export const AppendixDeepDiveSection: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                aria-controls={`appendix-panel-${item.id}`}
+                aria-controls={selected ? `appendix-panel-${item.id}` : undefined}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => {
                   setActiveTopicId(item.id);
@@ -156,6 +156,7 @@ export const AppendixDeepDiveSection: React.FC = () => {
               <CodeBlock
                 title={topic.codeTitle}
                 code={topic.codeSnippet}
+                language={topic.codeLang}
                 copyLabel="复制代码"
               />
             </div>

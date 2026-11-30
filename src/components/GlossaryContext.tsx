@@ -18,10 +18,7 @@ interface HoverPreviewState {
   bottom?: number;
 }
 
-interface GlossaryContextValue {
-  highlightedTermId: string | null;
-  returnY: number | null;
-  activeTooltipTriggerId: string | null;
+interface GlossaryActionsValue {
   jumpToTerm: (termId: string) => void;
   returnToOrigin: () => void;
   clearHighlight: () => void;
@@ -34,16 +31,25 @@ interface GlossaryContextValue {
   dismissHoverPreviewImmediate: () => void;
 }
 
-const GlossaryContext = createContext<GlossaryContextValue>({
-  highlightedTermId: null,
-  returnY: null,
-  activeTooltipTriggerId: null,
+interface GlossaryStateValue {
+  highlightedTermId: string | null;
+  returnY: number | null;
+  activeTooltipTriggerId: string | null;
+}
+
+const GlossaryActionsContext = createContext<GlossaryActionsValue>({
   jumpToTerm: () => {},
   returnToOrigin: () => {},
   clearHighlight: () => {},
   scheduleHoverPreview: () => {},
   cancelHoverPreview: () => {},
   dismissHoverPreviewImmediate: () => {},
+});
+
+const GlossaryStateContext = createContext<GlossaryStateValue>({
+  highlightedTermId: null,
+  returnY: null,
+  activeTooltipTriggerId: null,
 });
 
 const HOVER_DELAY_MS = 2000;
@@ -64,6 +70,15 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const jumpTimerRef = useRef<number | null>(null);
+  const activeTargetElRef = useRef<HTMLElement | null>(null);
+
+  const clearDescribedBy = useCallback(() => {
+    if (activeTargetElRef.current) {
+      activeTargetElRef.current.removeAttribute('aria-describedby');
+      activeTargetElRef.current = null;
+    }
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (openTimerRef.current !== null) {
@@ -78,8 +93,9 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const dismissHoverPreviewImmediate = useCallback(() => {
     clearTimers();
+    clearDescribedBy();
     setPreview(null);
-  }, [clearTimers]);
+  }, [clearTimers, clearDescribedBy]);
 
   const scheduleHoverPreview = useCallback(
     (term: GlossaryTerm, targetEl: HTMLElement, triggerId: string) => {
@@ -101,6 +117,10 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
         const spaceBelow = window.innerHeight - rect.bottom;
         const placeAbove = spaceAbove >= 300 || spaceAbove > spaceBelow;
 
+        clearDescribedBy();
+        targetEl.setAttribute('aria-describedby', 'glossary-hover-tooltip');
+        activeTargetElRef.current = targetEl;
+
         setPreview({
           triggerId,
           term: termById.get(term.id) ?? term,
@@ -111,7 +131,7 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }, HOVER_DELAY_MS);
     },
-    [clearTimers]
+    [clearTimers, clearDescribedBy]
   );
 
   const cancelHoverPreview = useCallback(() => {
@@ -123,10 +143,11 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
       window.clearTimeout(closeTimerRef.current);
     }
     closeTimerRef.current = window.setTimeout(() => {
+      clearDescribedBy();
       setPreview(null);
       closeTimerRef.current = null;
     }, CLOSE_GRACE_MS);
-  }, []);
+  }, [clearDescribedBy]);
 
   const keepPreviewOpen = useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -141,10 +162,15 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
       setReturnY(window.scrollY);
       setHighlightedTermId(termId);
 
-      setTimeout(() => {
+      if (jumpTimerRef.current !== null) {
+        window.clearTimeout(jumpTimerRef.current);
+      }
+      jumpTimerRef.current = window.setTimeout(() => {
+        jumpTimerRef.current = null;
         const target = document.getElementById(`term-${termId}`);
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.focus({ preventScroll: true });
         } else {
           const glossary = document.getElementById('glossary');
           glossary?.scrollIntoView({ behavior: 'smooth' });
@@ -155,11 +181,13 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const returnToOrigin = useCallback(() => {
-    if (returnY !== null) {
-      window.scrollTo({ top: returnY, behavior: 'smooth' });
-      setReturnY(null);
-    }
-  }, [returnY]);
+    setReturnY((prevY) => {
+      if (prevY !== null) {
+        window.scrollTo({ top: prevY, behavior: 'smooth' });
+      }
+      return null;
+    });
+  }, []);
 
   const clearHighlight = useCallback(() => {
     setHighlightedTermId(null);
@@ -181,19 +209,21 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       clearTimers();
+      if (jumpTimerRef.current !== null) {
+        window.clearTimeout(jumpTimerRef.current);
+        jumpTimerRef.current = null;
+      }
+      clearDescribedBy();
       window.removeEventListener('scroll', handleScrollOrResize);
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [clearTimers, dismissHoverPreviewImmediate]);
+  }, [clearTimers, clearDescribedBy, dismissHoverPreviewImmediate]);
 
   const activeTooltipTriggerId = preview ? preview.triggerId : null;
 
-  const contextValue = useMemo<GlossaryContextValue>(
+  const actionsValue = useMemo<GlossaryActionsValue>(
     () => ({
-      highlightedTermId,
-      returnY,
-      activeTooltipTriggerId,
       jumpToTerm,
       returnToOrigin,
       clearHighlight,
@@ -202,9 +232,6 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
       dismissHoverPreviewImmediate,
     }),
     [
-      highlightedTermId,
-      returnY,
-      activeTooltipTriggerId,
       jumpToTerm,
       returnToOrigin,
       clearHighlight,
@@ -214,83 +241,100 @@ export const GlossaryProvider: React.FC<{ children: React.ReactNode }> = ({
     ]
   );
 
+  const stateValue = useMemo<GlossaryStateValue>(
+    () => ({
+      highlightedTermId,
+      returnY,
+      activeTooltipTriggerId,
+    }),
+    [highlightedTermId, returnY, activeTooltipTriggerId]
+  );
+
   return (
-    <GlossaryContext.Provider value={contextValue}>
-      {children}
+    <GlossaryActionsContext.Provider value={actionsValue}>
+      <GlossaryStateContext.Provider value={stateValue}>
+        {children}
 
-      {preview && (
-        <div
-          id="glossary-hover-tooltip"
-          role="tooltip"
-          onMouseEnter={keepPreviewOpen}
-          onMouseLeave={cancelHoverPreview}
-          style={{
-            left: `${preview.left}px`,
-            top: preview.top !== undefined ? `${preview.top}px` : undefined,
-            bottom:
-              preview.bottom !== undefined ? `${preview.bottom}px` : undefined,
-            width: `${Math.min(380, window.innerWidth - 24)}px`,
-          }}
-          className="fixed z-50 bg-[#FBF9F5] border border-stone-300 rounded-lg shadow-xl p-4 text-left"
-        >
-          <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-stone-200">
-            <div className="min-w-0">
-              <div className="text-[11px] text-amber-800 font-medium">
-                {preview.term.categoryLabel}
+        {preview && (
+          <div
+            id="glossary-hover-tooltip"
+            role="tooltip"
+            onMouseEnter={keepPreviewOpen}
+            onMouseLeave={cancelHoverPreview}
+            style={{
+              left: `${preview.left}px`,
+              top: preview.top !== undefined ? `${preview.top}px` : undefined,
+              bottom:
+                preview.bottom !== undefined ? `${preview.bottom}px` : undefined,
+              width: `${Math.min(380, window.innerWidth - 24)}px`,
+            }}
+            className="fixed z-50 bg-[#FBF9F5] border border-stone-300 rounded-lg shadow-xl p-4 text-left"
+          >
+            <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-stone-200">
+              <div className="min-w-0">
+                <div className="text-[11px] text-amber-800 font-medium">
+                  {preview.term.categoryLabel}
+                </div>
+                <div className="font-editorial text-base font-semibold text-stone-900 leading-snug">
+                  {preview.term.term}
+                </div>
+                <div className="text-[11px] font-mono text-stone-500 truncate">
+                  {preview.term.fullName}
+                </div>
               </div>
-              <div className="font-editorial text-base font-semibold text-stone-900 leading-snug">
-                {preview.term.term}
+              <button
+                type="button"
+                onClick={dismissHoverPreviewImmediate}
+                aria-label="关闭术语预览"
+                className="p-1 text-stone-400 hover:text-stone-700 rounded transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2 text-xs leading-relaxed max-h-[45vh] overflow-y-auto pr-0.5">
+              <div>
+                <span className="font-semibold text-amber-900">通俗理解：</span>
+                <span className="text-stone-700">{preview.term.plainAnalogy}</span>
               </div>
-              <div className="text-[11px] font-mono text-stone-500 truncate">
-                {preview.term.fullName}
+              <div className="pt-1.5 border-t border-stone-200/70">
+                <span className="font-semibold text-stone-900">专业解释：</span>
+                <span className="text-stone-700">
+                  {preview.term.technicalDefinition}
+                </span>
+              </div>
+              <div className="pt-1.5 border-t border-stone-200/70">
+                <span className="font-semibold text-stone-800">业务意义：</span>
+                <span className="text-stone-600">
+                  {preview.term.businessValue}
+                </span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={dismissHoverPreviewImmediate}
-              aria-label="关闭术语预览"
-              className="p-1 text-stone-400 hover:text-stone-700 rounded transition-colors shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
 
-          <div className="mt-3 space-y-2 text-xs leading-relaxed max-h-[45vh] overflow-y-auto pr-0.5">
-            <div>
-              <span className="font-semibold text-amber-900">通俗理解：</span>
-              <span className="text-stone-700">{preview.term.plainAnalogy}</span>
-            </div>
-            <div className="pt-1.5 border-t border-stone-200/70">
-              <span className="font-semibold text-stone-900">专业解释：</span>
-              <span className="text-stone-700">
-                {preview.term.technicalDefinition}
+            <div className="mt-3 pt-2 border-t border-stone-200 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-stone-400">
+                点击词条可直接跳转
               </span>
-            </div>
-            <div className="pt-1.5 border-t border-stone-200/70">
-              <span className="font-semibold text-stone-800">业务意义：</span>
-              <span className="text-stone-600">
-                {preview.term.businessValue}
-              </span>
+              <button
+                type="button"
+                onClick={() => jumpToTerm(preview.term.id)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-900 hover:text-amber-700 transition-colors cursor-pointer"
+              >
+                <span>定位文末完整词典</span>
+                <ArrowDownRight className="w-3 h-3" aria-hidden="true" />
+              </button>
             </div>
           </div>
-
-          <div className="mt-3 pt-2 border-t border-stone-200 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-stone-400">
-              点击词条可直接跳转
-            </span>
-            <button
-              type="button"
-              onClick={() => jumpToTerm(preview.term.id)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-900 hover:text-amber-700 transition-colors cursor-pointer"
-            >
-              <span>定位文末完整词典</span>
-              <ArrowDownRight className="w-3 h-3" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-    </GlossaryContext.Provider>
+        )}
+      </GlossaryStateContext.Provider>
+    </GlossaryActionsContext.Provider>
   );
 };
 
-export const useGlossary = () => useContext(GlossaryContext);
+export const useGlossaryActions = () => useContext(GlossaryActionsContext);
+
+export const useGlossary = () => {
+  const actions = useContext(GlossaryActionsContext);
+  const state = useContext(GlossaryStateContext);
+  return { ...actions, ...state };
+};

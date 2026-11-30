@@ -58,7 +58,7 @@ export const ArchitectureSection: React.FC = () => {
                 role="tab"
                 type="button"
                 aria-selected={isSelected}
-                aria-controls={`arch-panel-${mod.id}`}
+                aria-controls={isSelected ? `arch-panel-${mod.id}` : undefined}
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => setActiveId(mod.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
@@ -138,7 +138,7 @@ export const ArchitectureSection: React.FC = () => {
             <figure className="bg-white border border-stone-200 rounded-lg p-3.5">
               <div className="rounded overflow-hidden bg-[#FBF9F5] border border-stone-200/80 p-2.5">
                 <svg
-                  viewBox="0 0 340 245"
+                  viewBox="0 0 380 272"
                   role="img"
                   aria-labelledby="fig2-svg-title"
                   className="w-full h-auto"
@@ -147,64 +147,64 @@ export const ArchitectureSection: React.FC = () => {
                     列式存储 Row Group、Zone Map 元数据剪枝与 Arrow 零拷贝内存接口示意图
                   </title>
                   {/* Top: Arrow Zero-Copy Buffer */}
-                  <rect x="12" y="10" width="316" height="44" rx="4" fill="#FEF3C7" stroke="#D97706" strokeWidth="1" />
-                  <text x="170" y="28" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#78350F">
-                    Apache Arrow C Data Interface（零拷贝输出）
+                  <rect x="12" y="10" width="356" height="48" rx="4" fill="#FEF3C7" stroke="#D97706" strokeWidth="1" />
+                  <text x="190" y="30" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#78350F">
+                    Apache Arrow C Data Interface（零拷贝）
                   </text>
-                  <text x="170" y="43" textAnchor="middle" fontSize="9.5" fill="#92400E" fontFamily="monospace">
-                    仅投射查询所需列 Col A · Col C → RecordBatch
+                  <text x="190" y="48" textAnchor="middle" fontSize="11" fill="#92400E" fontFamily="monospace">
+                    仅投射所需列 Col A · Col C → RecordBatch
                   </text>
 
-                  {/* Arrow up from RG 2 */}
-                  <path d="M 170 92 L 170 58" stroke="#92400E" strokeWidth="1.6" />
-                  <polygon points="170,54 166,61 174,61" fill="#92400E" />
+                  {/* Arrow up from RG */}
+                  <path d="M 190 96 L 190 62" stroke="#92400E" strokeWidth="1.8" />
+                  <polygon points="190,58 186,65 194,65" fill="#92400E" />
 
                   {/* Middle: Row Group Container */}
-                  <rect x="12" y="94" width="316" height="92" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
-                  <text x="22" y="110" fontSize="10" fontWeight="600" fill="#1C1917">
+                  <rect x="12" y="98" width="356" height="106" rx="4" fill="#F3EFE7" stroke="#D6D3D1" />
+                  <text x="22" y="117" fontSize="11" fontWeight="600" fill="#1C1917">
                     Row Group（122,880 行 = 60 × 2,048 向量）
                   </text>
 
                   {/* Column Chunks */}
-                  <rect x="22" y="118" width="90" height="58" rx="3" fill="#FFFFFF" stroke="#B45309" strokeWidth="1.2" />
-                  <text x="67" y="135" textAnchor="middle" fontSize="10" fontWeight="600" fill="#78350F">
-                    Col A (日期)
+                  <rect x="22" y="126" width="104" height="68" rx="3" fill="#FFFFFF" stroke="#B45309" strokeWidth="1.2" />
+                  <text x="74" y="145" textAnchor="middle" fontSize="11" fontWeight="600" fill="#78350F">
+                    Col A (DOUBLE)
                   </text>
-                  <text x="67" y="149" textAnchor="middle" fontSize="9" fill="#57534E" fontFamily="monospace">
-                    Bitpacking
+                  <text x="74" y="163" textAnchor="middle" fontSize="11" fill="#57534E" fontFamily="monospace">
+                    ALP 无损浮点
                   </text>
-                  <text x="67" y="164" textAnchor="middle" fontSize="8.5" fill="#92400E">
+                  <text x="74" y="182" textAnchor="middle" fontSize="11" fontWeight="600" fill="#92400E">
                     HIT · 扫描读取
                   </text>
 
-                  <rect x="124" y="118" width="90" height="58" rx="3" fill="#E7E5E4" stroke="#A8A29E" strokeDasharray="3 2" />
-                  <text x="169" y="135" textAnchor="middle" fontSize="10" fontWeight="600" fill="#57534E">
+                  <rect x="138" y="126" width="104" height="68" rx="3" fill="#E7E5E4" stroke="#A8A29E" strokeDasharray="3 2" />
+                  <text x="190" y="145" textAnchor="middle" fontSize="11" fontWeight="600" fill="#57534E">
                     Col B (文本)
                   </text>
-                  <text x="169" y="149" textAnchor="middle" fontSize="9" fill="#78716C" fontFamily="monospace">
+                  <text x="190" y="163" textAnchor="middle" fontSize="11" fill="#78716C" fontFamily="monospace">
                     FSST / ZSTD
                   </text>
-                  <text x="169" y="164" textAnchor="middle" fontSize="8.5" fill="#78716C">
-                    SKIP · 列裁剪跳过
+                  <text x="190" y="182" textAnchor="middle" fontSize="11" fill="#78716C">
+                    SKIP · 裁剪跳过
                   </text>
 
-                  <rect x="226" y="118" width="92" height="58" rx="3" fill="#FFFFFF" stroke="#B45309" strokeWidth="1.2" />
-                  <text x="272" y="135" textAnchor="middle" fontSize="10" fontWeight="600" fill="#78350F">
-                    Col C (金额)
+                  <rect x="254" y="126" width="104" height="68" rx="3" fill="#FFFFFF" stroke="#B45309" strokeWidth="1.2" />
+                  <text x="306" y="145" textAnchor="middle" fontSize="11" fontWeight="600" fill="#78350F">
+                    Col C (DECIMAL)
                   </text>
-                  <text x="272" y="149" textAnchor="middle" fontSize="9" fill="#57534E" fontFamily="monospace">
-                    ALP / DECIMAL
+                  <text x="306" y="163" textAnchor="middle" fontSize="11" fill="#57534E" fontFamily="monospace">
+                    BitPacking
                   </text>
-                  <text x="272" y="164" textAnchor="middle" fontSize="8.5" fill="#92400E">
+                  <text x="306" y="182" textAnchor="middle" fontSize="11" fontWeight="600" fill="#92400E">
                     HIT · 扫描读取
                   </text>
 
                   {/* Bottom: Zone Maps Footer Metadata */}
-                  <rect x="12" y="196" width="316" height="40" rx="4" fill="#1C1917" />
-                  <text x="22" y="213" fontSize="9.5" fontWeight="600" fill="#FDE68A" fontFamily="monospace">
-                    Zone Map 极值剪枝: RG#1 [Min..Max] ✗ 整组跳过
+                  <rect x="12" y="214" width="356" height="46" rx="4" fill="#1C1917" />
+                  <text x="22" y="233" fontSize="11" fontWeight="600" fill="#FDE68A" fontFamily="monospace">
+                    Zone Map 剪枝: RG#1 [Min..Max] ✗ 整组跳过
                   </text>
-                  <text x="22" y="227" fontSize="9.5" fill="#D6D3D1" fontFamily="monospace">
+                  <text x="22" y="250" fontSize="11" fill="#D6D3D1" fontFamily="monospace">
                     RG#2 [2026-11-01..11-30] ✓ 命中下推
                   </text>
                 </svg>

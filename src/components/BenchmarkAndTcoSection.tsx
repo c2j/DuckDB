@@ -9,9 +9,9 @@ import { Calculator, Info } from 'lucide-react';
 import { TermText } from './TermText';
 
 const SCALE_OPTIONS: { key: ScaleKey; label: string }[] = [
-  { key: '10m', label: '1,000 万行 (1.2GB)' },
-  { key: '100m', label: '1 亿行 (12GB)' },
-  { key: '1b', label: '10 亿行 (120GB)' },
+  { key: '10m', label: '1千万行 · 1.2GB' },
+  { key: '100m', label: '1亿行 · 12GB' },
+  { key: '1b', label: '10亿行 · 120GB' },
 ];
 
 const METRIC_OPTIONS: { key: MetricKey; label: string; unit: string }[] = [
@@ -149,8 +149,8 @@ export const BenchmarkAndTcoSection: React.FC = () => {
             </div>
 
             {/* Scale & Metric Selectors */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1 p-1 bg-[#F3EFE7] rounded-md border border-stone-200/80" role="group" aria-label="数据量级切换">
+            <div className="flex flex-wrap items-center gap-3 max-w-full">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F3EFE7] rounded-md border border-stone-200/80 max-w-full" role="group" aria-label="数据量级切换">
                 {SCALE_OPTIONS.map((s) => (
                   <button
                     key={s.key}
@@ -168,7 +168,7 @@ export const BenchmarkAndTcoSection: React.FC = () => {
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-[#F3EFE7] rounded-md border border-stone-200/80" role="group" aria-label="指标维度切换">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F3EFE7] rounded-md border border-stone-200/80 max-w-full" role="group" aria-label="指标维度切换">
                 {METRIC_OPTIONS.map((m) => (
                   <button
                     key={m.key}
@@ -233,7 +233,7 @@ export const BenchmarkAndTcoSection: React.FC = () => {
               const ratio = val / maxValue;
               const widthPct =
                 chartScaleMode === 'linear'
-                  ? Math.max(1.5, Math.round(ratio * 1000) / 10)
+                  ? Math.round(ratio * 10000) / 100
                   : Math.max(3, Math.round(Math.pow(ratio, 0.55) * 100));
 
               return (
@@ -273,7 +273,10 @@ export const BenchmarkAndTcoSection: React.FC = () => {
                       className={`h-full rounded-sm transition-all duration-300 ${
                         entry.isDuckDB ? 'bg-amber-700' : 'bg-stone-600'
                       }`}
-                      style={{ width: `${widthPct}%` }}
+                      style={{
+                        width: `${widthPct}%`,
+                        minWidth: chartScaleMode === 'linear' && val > 0 ? '2px' : undefined,
+                      }}
                     />
                   </div>
 
@@ -472,6 +475,12 @@ export const BenchmarkAndTcoSection: React.FC = () => {
                   <dt className="text-xs text-stone-500">建议生产部署拓扑</dt>
                   <dd className="mt-0.5 text-sm font-medium text-stone-800">
                     {tcoResult.topology}
+                  </dd>
+                </div>
+                <div className="pt-2 border-t border-stone-200/70">
+                  <dt className="text-[11px] text-stone-500">系数公式、取整与拓扑阈值说明</dt>
+                  <dd className="mt-0.5 text-[11px] text-stone-600 leading-relaxed">
+                    连续估算公式：计算 = <code className="font-mono">$110 + 0.19×GB + 12.5×并发</code>；存储与请求 = <code className="font-mono">$35 + 0.08×GB + 2.2×并发</code>；HA/监控 = <code className="font-mono">$140 + max(0, GB−1000)×0.05 + 3.5×并发</code>（近似取整至整美元）。硬件按 1:4 vCPU/RAM 与 100 GB NVMe 粒度取整；推荐拓扑在工作集 &gt;2 TB、并发 &gt;35 会话以及（工作集 ≥3.5 TB 且并发 ≥50）处切换提示。
                   </dd>
                 </div>
               </dl>

@@ -68,7 +68,7 @@ export const UPGRADE_TIMELINE_MILESTONES: VersionMilestone[] = [
       {
         title: 'Iceberg 扩展写入起步与生命周期节点',
         detail:
-          'v1.4 引入 Iceberg 基础写入能力（注：完整的 Iceberg MERGE INTO 与分区更新/删除于 v1.5.3 完善）。该版本已于 2026 年 11 月 17 日到达 EOL，存量系统应规划升级。',
+          'v1.4 引入 Iceberg 基础写入能力（注：MERGE INTO 与分区 INSERT/UPDATE 于 v1.5.3 补充）。该版本已于 2026 年 11 月 17 日到达 EOL，存量系统应规划升级。',
       },
     ],
   },
@@ -77,12 +77,12 @@ export const UPGRADE_TIMELINE_MILESTONES: VersionMilestone[] = [
     codename: 'Variegata',
     releaseDate: '2026 年 3 月 – 7 月',
     lifecycle: '本研究升级基准（1.5 分支延保至 2027-03）',
-    headline: 'DuckLake 1.0、Iceberg 1.5.3 完整变更能力、Quack 服务端协议与 1.5.5 加固',
+    headline: 'DuckLake 1.0、Iceberg 1.5.3 增量合并与分区更新、Quack 服务端协议与 1.5.5 加固',
     highlights: [
       {
-        title: 'DuckLake 1.0、Iceberg 1.5.3 完备写入与 Lance',
+        title: 'DuckLake 1.0、Iceberg 1.5.3 增量写入与 Lance',
         detail:
-          'v1.5.2 稳定 DuckLake 1.0（数据内联、排序表、分桶与删除缓冲区）；v1.5.3 在 Iceberg 扩展正式补齐 MERGE INTO、分区更新/删除与 V3 特性；v1.5.1 新增 Lance 湖仓读取。',
+          'v1.5.2 稳定 DuckLake 1.0（数据内联、排序表、分桶与删除缓冲区）；v1.5.3 在 Iceberg 扩展正式新增 MERGE INTO（iceberg#788）与分区表 INSERT/UPDATE 支持（iceberg#879；官方博文明确暂未包含 DELETE 与 V3 写特性）；v1.5.1 新增 Lance 湖仓读取。',
       },
       {
         title: '核心内置 GEOMETRY 与新 CLI',
@@ -144,9 +144,9 @@ export const FUTURE_RELEASES: FutureReleaseBrief[] = [
     version: 'DuckDB v2.0.0 / 2.0.1 LTS',
     codename: 'Cinnamon Teal（桂红鸭）',
     status: '已正式发布（2026 年 10–11 月）',
-    timeline: '现行 LTS 长期支持大版本（社区支持至 2027 年 10 月）',
+    timeline: '现行 LTS 长期支持大版本（社区至少支持至 2027 年 10 月）',
     summary:
-      'DuckDB 迄今最大规模的架构代际升级（累计近 20,000 次提交），正式将 1.5.3 试水的 Quack 服务端协议、原生异步 I/O、一等公民 VARIANT 与新存储格式推向 LTS 生产周期（支持至 2027 年 10 月），并宣布将 1.5 系列延保至 2027 年 3 月。',
+      'DuckDB 迄今最大规模的架构代际升级（累计近 20,000 次提交），正式将 1.5.3 试水的 Quack 服务端协议、原生异步 I/O、一等公民 VARIANT 与新存储格式推向 LTS 生产周期（至少支持至 2027 年 10 月），并宣布将 1.5 系列延保至 2027 年 3 月。',
     features: [
       {
         name: '正式引入 CONNECT 语句与 Quack Client-Server',
@@ -254,9 +254,9 @@ export const LICENSE_AND_GOVERNANCE: LicenseGovernanceItem[] = [
   },
   {
     aspect: '商业并购隔离与扩展合规',
-    title: 'DuckDB Labs（AWS 子公司）治理分离 + 第三方扩展审查',
+    title: 'DuckLabs（原 DuckDB Labs，AWS 子公司）治理分离 + 第三方扩展审查',
     detail:
-      '原工程商业服务团队 DuckDB Labs 虽被 AWS 收购，但项目路线图与 IP 仍由独立基金会掌控，不构成单云锁定或闭源风险；需注意第三方 Community Extensions 可能采用 Apache-2.0 或 BSD 等不同协议，生产引入非官方 Core 扩展前须逐一核对 LICENSE。',
+      '原工程商业服务团队 DuckDB Labs 已于 2026 年更名为 DuckLabs 并加入 AWS，但核心项目路线图与 IP 仍由独立非营利基金会掌控，不构成单云锁定或闭源风险；需注意第三方 Community Extensions 可能采用 Apache-2.0 或 BSD 等不同协议，生产引入非官方 Core 扩展前须逐一核对 LICENSE。',
   },
 ];
 
@@ -264,12 +264,12 @@ export const COMMUNITY_ACTIVITY_METRICS: CommunityMetricItem[] = [
   {
     value: '43,400+',
     label: 'GitHub Stars（duckdb/duckdb）',
-    context: '2024.12 达 25K、2025.06 达 30K、2026.08 破 40K，2026 年下半年稳步超过 43.4K（已核实）',
+    context: '2024.12 达 25K、2025.06 达 30K、2026.08 破 40K，2026-11-27 GitHub API 核实达 43,419（已核实）',
   },
   {
-    value: '775+',
-    label: '核心仓库注册贡献者',
-    context: '覆盖 C++ 向量引擎、Storage/压缩、DuckLake 与多语言 SDK 持续提交',
+    value: '339+（含匿名 1,012+）',
+    label: 'GitHub 核心仓库注册贡献者（2026-11-27）',
+    context: 'GitHub API 核实 duckdb/duckdb 含 339 位登录注册贡献者（计入匿名提交总计 1,012+），持续覆盖引擎与核心扩展',
   },
   {
     value: '5,000万–8,400万+',

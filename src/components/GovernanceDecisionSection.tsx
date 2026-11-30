@@ -5,6 +5,7 @@ import {
   ENTERPRISE_DB_CONNECTIVITY_MATRIX,
   FOOTNOTES,
   GOLDEN_FIT_RULES,
+  MATRIX_ROWS,
   PRODUCTION_CONFIG_CHECKLIST,
   READINESS_CRITERIA,
   RECOMMENDED_SCENARIO_GUIDES,
@@ -15,44 +16,6 @@ import { TermText } from './TermText';
 
 type GuideTabKey = 'scenarios' | 'deployment';
 const GUIDE_TAB_ORDER: GuideTabKey[] = ['scenarios', 'deployment'];
-
-const MATRIX_ROWS = [
-  {
-    dimension: '部署与运行形态',
-    duckdb: '进程内嵌入库（C++ / Python / Wasm），零常驻服务',
-    oltp: '独立服务端守护进程（主从复制）',
-    olapService: '分布式或单节点常驻服务集群',
-    distributed: 'JVM 集群（Driver + 多节点 Executor）',
-  },
-  {
-    dimension: '写入与并发模型',
-    duckdb: '单写多读（同进程多线程），适合批量追加与加载',
-    oltp: '高并发细粒度行锁 / MVCC 随机单行事务',
-    olapService: '高吞吐微批流式写入 + 高并发只读查询',
-    distributed: '批量分区覆盖写 / Iceberg ACID 提交',
-  },
-  {
-    dimension: '最佳数据工作集',
-    duckdb: '100 MB – 5 TB（单次扫描受限于单机或对象存储剪枝）',
-    oltp: '1 GB – 2 TB（高并发在线交易状态表）',
-    olapService: '1 TB – 100 TB（高 QPS 实时报表与日志检索）',
-    distributed: '5 TB – 数十 PB（跨全量宽表复杂 Shuffle）',
-  },
-  {
-    dimension: '外部生态直连',
-    duckdb: '极强：Arrow 零拷贝、S3 Parquet/Iceberg、Postgres 挂载',
-    oltp: '有限：需通过 FDW 包装器，反序列化开销高',
-    olapService: '强：支持外部表，但极致性能仍依赖导入本地存储',
-    distributed: '强：Hadoop/Spark 生态全覆盖，但冷启动调度慢',
-  },
-  {
-    dimension: '企业定位建议',
-    duckdb: '敏捷分析底座、轻量化 ELT、投研计算、端侧 BI',
-    oltp: '核心交易账本、用户账户与强一致性状态存储',
-    olapService: '千人级高并发实时业务看板、外部客户报表门户',
-    distributed: '超大规模全网数据湖清洗与复杂图/ML 分布式训练',
-  },
-];
 
 export const GovernanceDecisionSection: React.FC = () => {
   const [guideTab, setGuideTab] = useState<GuideTabKey>('scenarios');
@@ -85,9 +48,13 @@ export const GovernanceDecisionSection: React.FC = () => {
       return checkedIds.includes(item.id) ? acc + item.weight : acc;
     }, 0);
 
-    const hasNegativeTrigger =
-      checkedIds.includes('high_point_writes') ||
-      checkedIds.includes('massive_shared_qps');
+    const hasScale = checkedIds.includes('size_under_5tb');
+    const hasWorkload = checkedIds.includes('olap_batch');
+    const hasConcurrency = checkedIds.includes('moderate_concurrency');
+    const hasOpenFormats = checkedIds.includes('open_formats');
+    const hasPointWrites = checkedIds.includes('high_point_writes');
+    const hasMassiveQps = checkedIds.includes('massive_shared_qps');
+    const hasNegativeTrigger = hasPointWrites || hasMassiveQps;
 
     if (checkedIds.length === 0) {
       return {
@@ -98,57 +65,90 @@ export const GovernanceDecisionSection: React.FC = () => {
       };
     }
 
-    if (!hasNegativeTrigger && score >= 60) {
+    if (!hasNegativeTrigger && hasScale && hasWorkload && hasConcurrency && score >= 60) {
+      const matchedLabels = [
+        '工作集 1GB–5TB',
+        'OLAP/ELT 负载',
+        '适中隔离并发',
+        ...(hasOpenFormats ? ['Parquet/Iceberg 开放格式'] : []),
+      ];
       return {
         tier: '高度契合：推荐全面引入 DuckDB 架构',
         badgeText: '优先采用 · 进程内 / 轻量湖仓',
-        summary:
-          '贵司负载完美落入 DuckDB 的“甜点区间”（中等并发、分析型读多写少、开放湖表格式）。可立即启动将中小规模 Spark ELT 与数据分析脚本迁移至 DuckDB。',
+        summary: `已同时满足「${matchedLabels.join(' + ')}」核心条件且未触发写入或高 QPS 红线，负载落入 DuckDB 甜点区间，可启动中小规模批处理与分析脚本试点迁移。`,
         actions: [
           '为每个 ETL Pod 配置独立 NVMe temp_directory 与 memory_limit（建议物理内存 70%–75%），缓解 OOM 风险（超出限额或临时盘耗尽时仍可能触发 OOM）。',
-          '采用 Parquet ZSTD 分区存储替代单文件高并发写入，规避 Single-Writer 文件锁争用。',
+          hasOpenFormats
+            ? '依托已选的 Parquet / Iceberg 开放格式，采用分区覆盖或 DuckLake 替代多容器写同一单文件，规避 Single-Writer 锁争用。'
+            : '建议将待分析表逐步归档为 Parquet ZSTD 分区或通过只读 RDS/PG 副本挂载，规避多容器并发写入同一 .duckdb 文件。',
           '使用 dbt-duckdb 或 Python Arrow 接口建立本地与生产环境一致的 SQL 单元测试规范。',
         ],
       };
     }
 
-    if (!hasNegativeTrigger && score < 60) {
+    if (!hasNegativeTrigger) {
+      const missingDims = [
+        ...(!hasScale ? ['工作集规模（1GB–5TB）'] : []),
+        ...(!hasWorkload ? ['负载类型（复杂聚合/ELT）'] : []),
+        ...(!hasConcurrency ? ['并发会话特征'] : []),
+      ];
       return {
-        tier: '条件尚不完整：建议开展局部 PoC 验证',
+        tier: '条件尚不完整：建议补充完整维度并开展局部 PoC 验证',
         badgeText: '需补充规模与并发条件',
-        summary:
-          '当前已勾选部分支持列式分析的正面特征，且尚未触发高频写入或超大规模高并发红线，但条件覆盖不足（总分低于 60）。建议补充确认工作集大小、并发访问方式及数据源格式后先做小范围 PoC 试点。',
+        summary: `当前未触发高频写入或超大规模高并发红线，但尚未完整覆盖「${missingDims.join('、')}」，暂不直接判定为“全面引入”。建议补齐维度后开展小范围 PoC 验证。`,
         actions: [
-          '核实单次查询在分区裁剪后的有效扫描数据量是否稳定可控在 1GB – 5TB 单机承载区间。',
-          '先选取 1–2 个独立的离线统计或特征加工脚本进行容器化并行对比验证（记录冷/热耗时与内存峰值）。',
-          '若后续存在对公网千人级高并发访问需求，提前规划 ClickHouse/Doris 等服务化只读层。',
+          !hasScale
+            ? '优先核实单次查询在分区裁剪后的有效扫描数据量是否稳定可控在 1GB – 5TB 单机承载区间。'
+            : '已确认工作集在 1GB–5TB 区间内，下一步重点核查集群冷启动耗时与并发调度方式。',
+          !hasConcurrency
+            ? '确认并发用户规模及 SLA：内部团队/端侧隔离适合进程内 DuckDB，若面向公网千人级高并发须改用 ClickHouse/Doris。'
+            : '先选取 1–2 个独立离线统计或特征加工脚本执行容器化对比测试（记录冷/热耗时与内存峰值）。',
+          hasOpenFormats
+            ? '结合现有的 Parquet/Iceberg 数据，直接验证 HTTP Range 列裁剪与 Zone Map 跳过效果。'
+            : '评估核心数据是否适合定期卸载至 S3/OSS Parquet，或以只读方式接入现有业务库。',
         ],
       };
     }
 
-    if (hasNegativeTrigger && score >= 20) {
+    if (score >= 20) {
+      const triggers = [
+        ...(hasPointWrites ? ['高频随机单行写入（>500 TPS）'] : []),
+        ...(hasMassiveQps ? ['面向外部/千人级高并发（>200 QPS）'] : []),
+      ];
       return {
         tier: '混合协同：建议采用 OLTP/高并发服务 + DuckDB 辅库模式',
         badgeText: '混合架构 · 职责隔离',
-        summary:
-          '贵司同时存在高并发在线读写或千人级公共看板与复杂的离线/即席分析需求。切勿将核心交易库直接替换为 DuckDB，而应采用“业务主库 + DuckDB 分析加速层”的组合架构。',
+        summary: `当前存在正面分析需求，但同时触发了「${triggers.join('与')}」红线。切勿用 DuckDB 直接替换在线服务库，而应采用职责隔离的组合架构。`,
         actions: [
-          '在线交易与高频单行写入保留在 PostgreSQL/MySQL，通过 CDC 定期归档为 S3 Parquet。',
-          '对外高并发报表仍由 ClickHouse/Doris 承接，内部探索与数据科学特征回溯交由 DuckDB 直读 Parquet。',
-          '利用 DuckDB ATTACH 挂载只读 PostgreSQL 从库执行跨库轻量联邦稽核，避免拖垮主库。',
+          hasPointWrites
+            ? '高频单行写入保留在 PostgreSQL/MySQL/GaussDB 等 OLTP 主库，通过 CDC 异步归档至对象存储 Parquet 或只读分析副本。'
+            : '使用只读副本或 CDC 管道定期为 DuckDB 提供隔离快照，避免重型扫描干扰业务读写。',
+          hasMassiveQps
+            ? '千人级高并发实时报表与对外 API 交由 ClickHouse/Doris 承接，DuckDB 专责内部探索、复杂关联与数据科学加工。'
+            : '内部数据分析与特征回溯交由进程内 DuckDB 直读开放湖表，降低主库负载。',
+          hasOpenFormats
+            ? '直接复用 Parquet/Iceberg 湖表构建离线分析与回测层，减少冗余数据搬运。'
+            : '建立核心账本定期落盘开放格式（Parquet）的规范，解耦在线与分析算力。',
         ],
       };
     }
 
+    const activeRedlines = [
+      ...(hasPointWrites ? ['高频并发随机单行写入（>500 TPS）'] : []),
+      ...(hasMassiveQps ? ['高并发公共大屏查询（>200 QPS）'] : []),
+    ];
     return {
       tier: '谨慎引入：建议保持现有分布式引擎或 OLTP 数据库',
       badgeText: '触发非典型红线约束',
-      summary:
-        '当前勾选的业务特征触发了高频随机单行写入（>500 TPS）或高并发共享大屏（>200 QPS）约束，直接以单机嵌入式 DuckDB 作为主引擎将面临锁竞争与并发吞吐瓶颈。',
+      summary: `当前勾选特征集中触发了「${activeRedlines.join('与')}」约束，直接以单机嵌入式 DuckDB 作为主引擎将面临文件锁竞争与并发吞吐瓶颈。`,
       actions: [
-        '高并发随机点查/点写场景应坚守 PostgreSQL 等行存事务数据库。',
-        '若仅希望在本地调试与数据科学探索阶段提速，可将 DuckDB 限定于开发者笔记本或离线导出分析副本。',
-        '如需 Serverless 托管多用户协作能力，可进一步评估 MotherDuck 等云端多租户控制面方案。',
+        hasPointWrites
+          ? '高并发随机点查/点写场景应坚守 PostgreSQL / MySQL / GaussDB 等具备细粒度行锁的事务数据库。'
+          : '高并发在线读取场景应坚守 ClickHouse / Apache Doris 等支持服务化连接池与多副本负载均衡的引擎。',
+        hasMassiveQps
+          ? '对外 C 端或千人级看板建议使用服务化 OLAP 集群配合缓存层，不建议由嵌入式进程直接对外响应。'
+          : '若仅希望在本地调试与数据科学探索阶段提速，可将 DuckDB 限定于开发者笔记本或离线导出分析副本。',
+        '如需 Serverless 托管多用户协作能力，可进一步评估阿里云 RDS DuckDB 只读分析节点或 MotherDuck 等云端控制面方案。',
       ],
     };
   }, [checkedIds]);
@@ -211,7 +211,7 @@ export const GovernanceDecisionSection: React.FC = () => {
               type="button"
               role="tab"
               aria-selected={guideTab === 'scenarios'}
-              aria-controls="guide-panel-scenarios"
+              aria-controls={guideTab === 'scenarios' ? 'guide-panel-scenarios' : undefined}
               tabIndex={guideTab === 'scenarios' ? 0 : -1}
               onClick={() => setGuideTab('scenarios')}
               onKeyDown={(e) => handleGuideTabKeyDown(e, 0)}
@@ -231,7 +231,7 @@ export const GovernanceDecisionSection: React.FC = () => {
               type="button"
               role="tab"
               aria-selected={guideTab === 'deployment'}
-              aria-controls="guide-panel-deployment"
+              aria-controls={guideTab === 'deployment' ? 'guide-panel-deployment' : undefined}
               tabIndex={guideTab === 'deployment' ? 0 : -1}
               onClick={() => setGuideTab('deployment')}
               onKeyDown={(e) => handleGuideTabKeyDown(e, 1)}
@@ -302,11 +302,12 @@ export const GovernanceDecisionSection: React.FC = () => {
                 </h3>
                 <div className="overflow-x-auto border border-stone-200 rounded-md">
                   <table className="w-full text-left border-collapse min-w-[680px]">
+                    <caption className="sr-only">DuckDB 四大明确不适用反模式红线与替代引擎对照表</caption>
                     <thead>
                       <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
-                        <th className="py-3 px-4 w-[30%]">禁区场景</th>
-                        <th className="py-3 px-4 w-[42%]">底层瓶颈原因</th>
-                        <th className="py-3 px-4 w-[28%]">推荐替代方案</th>
+                        <th scope="col" className="py-3 px-4 w-[30%]">禁区场景</th>
+                        <th scope="col" className="py-3 px-4 w-[42%]">底层瓶颈原因</th>
+                        <th scope="col" className="py-3 px-4 w-[28%]">推荐替代方案</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200 text-xs text-stone-700">
@@ -348,13 +349,14 @@ export const GovernanceDecisionSection: React.FC = () => {
               {/* Comparison Table */}
               <div className="overflow-x-auto border border-stone-200 rounded-md">
                 <table className="w-full text-left border-collapse min-w-[680px]">
+                  <caption className="sr-only">容器进程内部署与集中式服务部署模式对比表</caption>
                   <thead>
                     <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
-                      <th className="py-3 px-4 w-[18%]">架构对比维度</th>
-                      <th className="py-3 px-4 w-[41%] text-amber-950 bg-amber-50/70">
+                      <th scope="col" className="py-3 px-4 w-[18%]">架构对比维度</th>
+                      <th scope="col" className="py-3 px-4 w-[41%] text-amber-950 bg-amber-50/70">
                         容器进程内部署（K8s Pod / Serverless）
                       </th>
-                      <th className="py-3 px-4 w-[41%]">
+                      <th scope="col" className="py-3 px-4 w-[41%]">
                         集中式服务部署（阿里云 RDS DuckDB 含 AliSQL/PolarDB · PG 插件）
                       </th>
                     </tr>
@@ -430,15 +432,16 @@ export const GovernanceDecisionSection: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[760px]">
+              <caption className="sr-only">主流数据引擎生态位对照矩阵</caption>
               <thead>
                 <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
-                  <th className="py-3.5 px-4 w-[16%]">架构评估维度</th>
-                  <th className="py-3.5 px-4 w-[22%] text-amber-950 bg-amber-50/70">
+                  <th scope="col" className="py-3.5 px-4 w-[16%]">架构评估维度</th>
+                  <th scope="col" className="py-3.5 px-4 w-[22%] text-amber-950 bg-amber-50/70">
                     DuckDB（进程内 OLAP）
                   </th>
-                  <th className="py-3.5 px-4 w-[20%]">PostgreSQL（OLTP 行存）</th>
-                  <th className="py-3.5 px-4 w-[21%]">ClickHouse / Doris（服务化 OLAP）</th>
-                  <th className="py-3.5 px-4 w-[21%]">Spark / Trino（分布式集群）</th>
+                  <th scope="col" className="py-3.5 px-4 w-[20%]">PostgreSQL（OLTP 行存）</th>
+                  <th scope="col" className="py-3.5 px-4 w-[21%]">ClickHouse / Doris（服务化 OLAP）</th>
+                  <th scope="col" className="py-3.5 px-4 w-[21%]">Spark / Trino（分布式集群）</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
@@ -478,14 +481,15 @@ export const GovernanceDecisionSection: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[820px]">
+              <caption className="sr-only">DuckDB 运行规格参数与工程容量边界表</caption>
               <thead>
                 <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
-                  <th className="py-3.5 px-4 w-[18%]">运行规格维度</th>
-                  <th className="py-3.5 px-4 w-[31%] text-amber-950 bg-amber-50/70">
+                  <th scope="col" className="py-3.5 px-4 w-[18%]">运行规格维度</th>
+                  <th scope="col" className="py-3.5 px-4 w-[31%] text-amber-950 bg-amber-50/70">
                     官方机制 / 默认规格
                   </th>
-                  <th className="py-3.5 px-4 w-[35%]">性能表现、容量上限与治理建议</th>
-                  <th className="py-3.5 px-4 w-[16%]">官方出处</th>
+                  <th scope="col" className="py-3.5 px-4 w-[35%]">性能表现、容量上限与治理建议</th>
+                  <th scope="col" className="py-3.5 px-4 w-[16%]">官方出处</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-200 text-xs sm:text-[13px] text-stone-700">
@@ -530,12 +534,13 @@ export const GovernanceDecisionSection: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[780px]">
+              <caption className="sr-only">企业与信创数据库生态连通性矩阵</caption>
               <thead>
                 <tr className="bg-[#F3EFE7] border-b border-stone-200 text-xs font-semibold text-stone-700">
-                  <th className="py-3.5 px-4 w-[20%]">数据库与云生态</th>
-                  <th className="py-3.5 px-4 w-[26%]">协议与连接方式</th>
-                  <th className="py-3.5 px-4 w-[27%]">认证 / 分片 / 精度注意事项</th>
-                  <th className="py-3.5 px-4 w-[27%] text-amber-950 bg-amber-50/70">
+                  <th scope="col" className="py-3.5 px-4 w-[20%]">数据库与云生态</th>
+                  <th scope="col" className="py-3.5 px-4 w-[26%]">协议与连接方式</th>
+                  <th scope="col" className="py-3.5 px-4 w-[27%]">认证 / 分片 / 精度注意事项</th>
+                  <th scope="col" className="py-3.5 px-4 w-[27%] text-amber-950 bg-amber-50/70">
                     推荐生产接入路径
                   </th>
                 </tr>

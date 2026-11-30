@@ -48,6 +48,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const headerRef = useRef<HTMLElement | null>(null);
   const viewTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tocStripRef = useRef<HTMLDivElement | null>(null);
   const tocItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
@@ -61,6 +62,24 @@ export const TopNav: React.FC<TopNavProps> = ({
     setActiveSectionId(activeView === 'finance' ? 'finance-cases' : 'summary');
     setMobileMenuOpen(false);
   }, [activeView]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    const handleOutside = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', handleOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', handleOutside);
+    };
+  }, [mobileMenuOpen]);
 
   // Deterministic scroll-spy & reading progress
   useEffect(() => {
@@ -146,7 +165,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   const currentItem = tocItems.find((t) => t.id === activeSectionId) ?? tocItems[0];
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200/90">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200/90"
+    >
       {/* Single-Row Merged Title Bar + Full Chapter Navigation + Icon View Switch + Export */}
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-3">
         {/* Left: Compact Wordmark */}
@@ -162,11 +184,11 @@ export const TopNav: React.FC<TopNavProps> = ({
           DuckDB 企业级研究
         </a>
 
-        {/* Center (Desktop md+): Inline Scrollable Chapter Directory with Scroll-Spy */}
+        {/* Center (Desktop lg+): Inline Scrollable Chapter Directory with Scroll-Spy */}
         <nav
           ref={tocStripRef}
           aria-label="报告全章节目录导航"
-          className="hidden md:flex items-center gap-0.5 flex-1 min-w-0 justify-start lg:justify-center overflow-x-auto no-scrollbar py-1"
+          className="hidden lg:flex items-center gap-0.5 flex-1 min-w-0 justify-center overflow-x-auto no-scrollbar py-1"
         >
           {tocItems.map((item) => {
             const isActive = item.id === activeSectionId;
@@ -204,14 +226,14 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         {/* Right: Mobile TOC Trigger + Icon View Switch + Export CTA */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Mobile Current Chapter & Directory Dropdown Trigger */}
+          {/* Mobile / Tablet (<lg) Current Chapter & Directory Dropdown Trigger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-toc-drawer"
+            aria-controls={mobileMenuOpen ? 'mobile-toc-drawer' : undefined}
             aria-label="展开章节目录"
-            className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-stone-800 bg-[#F3EFE7] hover:bg-stone-200/80 border border-stone-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+            className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-stone-800 bg-[#F3EFE7] hover:bg-stone-200/80 border border-stone-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
           >
             <List className="w-3.5 h-3.5 text-amber-800 shrink-0" aria-hidden="true" />
             <span className="font-mono text-[11px] text-amber-900">{currentItem.num}</span>
@@ -238,7 +260,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               role="tab"
               aria-selected={activeView === 'full'}
-              aria-controls="workspace-panel-full"
+              aria-controls={activeView === 'full' ? 'workspace-panel-full' : undefined}
               aria-label="完整研究报告（01–09）"
               title="完整研究报告（01–09）"
               tabIndex={activeView === 'full' ? 0 : -1}
@@ -260,7 +282,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               role="tab"
               aria-selected={activeView === 'finance'}
-              aria-controls="workspace-panel-finance"
+              aria-controls={activeView === 'finance' ? 'workspace-panel-finance' : undefined}
               aria-label="金融案例专页（Arcesium · 银行 · 量化）"
               title="金融案例专页（Arcesium · 银行 · 量化）"
               tabIndex={activeView === 'finance' ? 0 : -1}
@@ -290,12 +312,12 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </div>
 
-      {/* Mobile Dropdown Directory Drawer */}
+      {/* Mobile / Tablet Dropdown Directory Drawer */}
       {mobileMenuOpen && (
         <nav
           id="mobile-toc-drawer"
-          aria-label="移动端报告章节目录"
-          className="md:hidden border-t border-stone-200 bg-[#FBF9F5] px-4 py-3 shadow-md max-h-[65vh] overflow-y-auto"
+          aria-label="移动端与平板端报告章节目录"
+          className="lg:hidden border-t border-stone-200 bg-[#FBF9F5] px-4 py-3 shadow-md max-h-[65vh] overflow-y-auto"
         >
           <div className="text-[11px] font-medium text-stone-500 mb-2">
             {activeView === 'full' ? '完整研究报告章节（01–09）' : '金融案例专页目录'}

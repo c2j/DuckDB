@@ -23,7 +23,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     plainAnalogy:
       '就像一家超市把“前台收银台（记每一笔账）”和“后台财务盘点室（算全场月度利润）”合并在同一套系统里。既不影响前台结账速度，后台又能随时拉出最新报表。',
     technicalDefinition:
-      '在同一数据库实例或紧耦合存储架构内，同时承载高并发低延迟行存事务（OLTP）与复杂列存扫描聚合查询（OLAP）的能力，通常通过双引擎隔离、Binlog 增量同步与 Delete Bitmap 等机制实现资源隔离与秒级快照一致性。',
+      '在同一数据库实例或紧耦合存储架构内，同时承载高并发低延迟行存事务（OLTP）与复杂列存扫描聚合查询（OLAP）的能力，通常通过双引擎隔离、Binlog/WAL 增量同步与多版本快照等机制实现资源隔离与秒级快照一致性。',
     businessValue:
       '企业不用再搭一套复杂的同步管道把数据从业务库搬去数仓，运维成本和报表延迟大幅降低。',
   },
@@ -427,9 +427,9 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     categoryLabel: '存储与湖仓',
     aliases: ['ALP', 'FSST', 'Bitpacking'],
     plainAnalogy:
-      '针对不同长相的数据分别请专业打包员：浮点小数由 ALP 去掉多余小数尾数高效打包，重复字符串片段由 FSST 换成短词典代号，且拆包速度比常规通用压缩快得多。',
+      '针对不同长相的数据分别请专业打包员：浮点小数由 ALP 利用十进制与二进制特征执行严格无损打包（零精度丢失），重复字符串片段由 FSST 换成短词典代号，且拆包速度比常规通用压缩快得多。',
     technicalDefinition:
-      'DuckDB 原生集成的轻量级列式专用压缩算法组合：ALP（SIGMOD 2024）针对 IEEE 754 浮点数实现近无损高压缩与向量化直接解码；FSST（VLDB 2020）面向短字符串提供无需全块解压的局部随机访问与前缀过滤能力。',
+      'DuckDB 原生集成的轻量级列式专用压缩算法组合：ALP（SIGMOD 2024）针对 IEEE 754 浮点数实现严格无损（Lossless）高压缩与向量化直接解码；FSST（VLDB 2020）面向短字符串提供无需全块解压的局部随机访问与前缀过滤能力。',
     businessValue:
       '降低单机内存占用与磁盘体积，并在保留极高压缩比的同时不拖慢 CPU 扫描解压缩吞吐。',
   },
@@ -494,7 +494,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'RoaringBitmap（高效位图圈人）',
     fullName: 'RoaringBitmap（压缩位图集合数据结构）',
     category: 'finance',
-    categoryLabel: '量化与实时分析',
+    categoryLabel: '金融与算法',
     aliases: ['RoaringBitmap'],
     plainAnalogy:
       '给几千万用户每人编一个座位号，谁满足“买过粮油”就在对应座位亮灯；计算“买过粮油且近 7 天活跃但没领券”的人数，不用挨个比对明细，只要把几张灯牌按位一叠就能毫秒级出结果。',

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { ENTERPRISE_SCENARIOS } from '../data/reportData';
-import { AlertTriangle } from 'lucide-react';
+import { ENTERPRISE_SCENARIOS, EVIDENCE_TIER_LEGEND } from '../data/reportData';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { TermText } from './TermText';
 import { CodeBlock } from './CodeBlock';
 
@@ -39,6 +39,16 @@ export const EnterpriseScenariosSection: React.FC = () => {
           <p className="mt-3 text-[15px] text-stone-600 leading-relaxed">
             <TermText text="在企业实际架构演进中，DuckDB 并非用来取代传统 OLTP 核心交易库，而是切入高计算密度或成本敏感的离线/旁路分析链路。所有参考案例均按证据来源明确标示可信等级。" />
           </p>
+
+          {/* 4-Tier Evidence Legend */}
+          <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-stone-200/80 text-xs">
+            {EVIDENCE_TIER_LEGEND.map((item) => (
+              <div key={item.tier} className="space-y-0.5">
+                <dt className="font-mono font-semibold text-amber-900">{item.tier}</dt>
+                <dd className="text-[11px] text-stone-600 leading-relaxed">{item.meaning}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         {/* Scenario Selector Tabs */}
@@ -59,7 +69,7 @@ export const EnterpriseScenariosSection: React.FC = () => {
                 role="tab"
                 type="button"
                 aria-selected={active}
-                aria-controls={`scenario-panel-${item.id}`}
+                aria-controls={active ? `scenario-panel-${item.id}` : undefined}
                 tabIndex={active ? 0 : -1}
                 onClick={() => {
                   setSelectedId(item.id);
@@ -169,12 +179,23 @@ export const EnterpriseScenariosSection: React.FC = () => {
                         <div className="text-xs font-semibold text-stone-900">
                           {vc.company}
                         </div>
-                        <div className="mt-0.5 text-[11px] font-mono text-amber-800">
-                          证据级别：[{vc.evidenceTier}]
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-amber-800">
+                          <span>证据级别：[{vc.evidenceTier}]</span>
+                          <span className="text-stone-400">·</span>
+                          <span className="text-stone-500">核验于 {vc.verifiedAt}</span>
                         </div>
                         <p className="mt-1 text-xs text-stone-600 leading-relaxed">
                           <TermText text={vc.detail} />
                         </p>
+                        <a
+                          href={vc.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 hover:text-amber-700 underline underline-offset-4"
+                        >
+                          <span>出处：{vc.sourceLabel}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        </a>
                       </div>
                     ))}
                   </div>

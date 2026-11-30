@@ -1,8 +1,6 @@
-export type EvidenceTier =
-  | '官方开源工程文档（未附独立量化审计）'
-  | '厂商公开案例自报（非独立审计）'
-  | '生态能力与典型示范模式（非机构生产背书）'
-  | '官方仓库核实 + 云生态参考架构';
+import type { EvidenceTier } from './reportData';
+
+export type { EvidenceTier };
 
 export interface FinanceCaseStudy {
   id: string;
@@ -10,6 +8,9 @@ export interface FinanceCaseStudy {
   index: string;
   organization: string;
   evidenceTier: EvidenceTier;
+  sourceUrl: string;
+  sourceLabel: string;
+  verifiedAt: string;
   regionTag: string;
   subSector: string;
   headline: string;
@@ -41,7 +42,10 @@ export const FINANCE_CASE_STUDIES: FinanceCaseStudy[] = [
     tabLabel: 'Arcesium · SwiftLake 金融湖仓架构',
     index: '01',
     organization: 'Arcesium（D. E. Shaw 拆分机构级金融数据平台 · SwiftLake 开源项目）',
-    evidenceTier: '官方开源工程文档（未附独立量化审计）',
+    evidenceTier: 'A · 官方文档/代码可核实',
+    sourceUrl: 'https://github.com/arcesium/swiftlake',
+    sourceLabel: 'GitHub: arcesium/swiftlake（最近推送 2025-08-13 · 35 Stars）',
+    verifiedAt: '2026-11-27',
     regionTag: '全球机构资管 · 开源湖仓架构验证',
     subSector: '对冲基金投后管理 / 持仓状态合并 / 交易对账',
     headline: 'Java 服务内嵌 DuckDB + Apache Iceberg，开源 SwiftLake 解决单节点事务与 SCD2 合并',
@@ -51,7 +55,7 @@ export const FINANCE_CASE_STUDIES: FinanceCaseStudy[] = [
     challenge:
       '传统分布式大数据框架对于中等体量的按组合切片作业存在冷启动调度重、资源冗余问题；同时，早期 DuckDB 原生 Iceberg 扩展尚不具备完整的生产级写入与 SCD 合并能力。',
     architectureSolution:
-      'Arcesium 在 Java 生态内构建并开源了 SwiftLake 桥梁库，通过进程内嵌入 DuckDB 处理面向 S3/对象存储 Apache Iceberg 表的高并发快照读取、本地磁盘缓存、Hidden Partitioning 与 SCD1/SCD2 增量合并（以短生命周期容器按 SQS 队列驱动）。',
+      'Arcesium 在 Java 生态内构建并开源了 SwiftLake 桥梁库，通过进程内嵌入 DuckDB 处理面向 S3/对象存储 Apache Iceberg 表的高并发快照读取、本地磁盘缓存、Hidden Partitioning 与 SCD1/SCD2 增量合并（以 Java 进程内嵌入式执行替代重型分布式计算集群）。',
     keyComponents: [
       'Java 进程内嵌入式 DuckDB 引擎',
       'Apache Iceberg 开放表格式（ACID 快照 + Time Travel + 隐藏分区）',
@@ -61,12 +65,12 @@ export const FINANCE_CASE_STUDIES: FinanceCaseStudy[] = [
       {
         value: 'SCD1 / SCD2',
         label: '官方开源核实合并能力',
-        context: 'SwiftLake 仓库证实支持基于 DuckDB 的 Iceberg 增量插入/更新/拉链合并',
+        context: 'SwiftLake 仓库证实支持基于 DuckDB 的 Iceberg 增量插入/更新/拉链与 Hidden Partitioning',
       },
       {
-        value: '容器化单点并发',
-        label: '无常驻集群调度拓扑',
-        context: '通过 SQS 触发短生命周期 Pod，避免为中小切片长期维持重型集群',
+        value: '2025-08-13',
+        label: '仓库最近代码推送时间',
+        context: 'arcesium/swiftlake 公开仓库约 35 Stars，引入前须评估长期维护活跃度',
       },
       {
         value: '跨芯片交叉校验',
@@ -74,9 +78,9 @@ export const FINANCE_CASE_STUDIES: FinanceCaseStudy[] = [
         context: '公开复盘指出需关注 x86 与 ARM 混跑一致性及嵌套 STRUCT 演进边界',
       },
     ],
-    sqlTitle: '持仓市值日变动核算（Hold-Only MTM Change）SQL 模式（非完整经济 PnL）',
-    sqlCode: `-- 按投资组合分区裁剪读取 Iceberg 快照并计算“无交易假设下的持仓市值日变动（MTM Change）”
--- 注意：完整经济损益（PnL）须另行扣减当日净成交现金流、佣金税费、公司行为与汇率折算
+    sqlTitle: '持仓市值日变动核算（Hold-Only MTM Change）SQL 模式（严格限定数量未变且非零持仓）',
+    sqlCode: `-- 严格仅核算连续两日持仓股数未发生交易变化且非零持仓的市值日变动（Hold-Only MTM Change）
+-- 注意：新建仓、清仓或数量变动涉及当日净成交现金流、佣金税费与公司行为，不在此纯持仓公式核算范围内
 WITH latest_positions AS (
   SELECT
     portfolio_id, security_id, qty, market_value_usd
@@ -85,22 +89,24 @@ WITH latest_positions AS (
     AND portfolio_id IN ('PF_ALPHA_01', 'PF_MACRO_09')
 ),
 prior_positions AS (
-  SELECT portfolio_id, security_id, market_value_usd AS prev_mv
+  SELECT portfolio_id, security_id, qty AS prev_qty, market_value_usd AS prev_mv
   FROM iceberg_scan('s3://arcesium-lake/prod/portfolio_positions')
   WHERE valuation_date = DATE '2026-11-24'
     AND portfolio_id IN ('PF_ALPHA_01', 'PF_MACRO_09')
 )
 SELECT
-  c.portfolio_id,
-  count(DISTINCT c.security_id) AS holdings_cnt,
-  sum(c.market_value_usd - coalesce(p.prev_mv, 0.00))::DECIMAL(18, 2) AS mtm_mv_change_usd
+  coalesce(c.portfolio_id, p.portfolio_id) AS portfolio_id,
+  count(*) AS unchanged_holdings_cnt,
+  sum(c.market_value_usd - p.prev_mv)::DECIMAL(18, 2) AS hold_only_mtm_change_usd
 FROM latest_positions c
-LEFT JOIN prior_positions p
+FULL OUTER JOIN prior_positions p
   USING (portfolio_id, security_id)
+WHERE c.qty = p.prev_qty
+  AND c.qty <> 0
 GROUP BY 1
-ORDER BY mtm_mv_change_usd DESC;`,
+ORDER BY hold_only_mtm_change_usd DESC;`,
     lessonsAndGovernance: [
-      '跨文件 Schema 演进边界：读取多年跨度 Parquet/Iceberg 分片时需显式开启 union_by_name 处理新增字段，并验证复杂嵌套 STRUCT 类型在不同引擎版本间的兼容性（v1.3.0 前存在嵌套演进限制）。',
+      '跨文件 Schema 演进边界：读取多年跨度 Parquet/Iceberg 分片时需显式开启 union_by_name 处理新增字段，并验证复杂嵌套 STRUCT 类型在不同引擎版本间的兼容性；同时须关注 arcesium/swiftlake 最近更新停止于 2025-08-13 的维护现状。',
       '跨 CPU 架构结果一致性校验：混用 x86（AMD/Intel）与 ARM 架构节点执行“复杂窗口函数 + LEFT JOIN”时，必须建立跨芯片回归比对基线，核验数值与排序行为一致。',
     ],
   },
@@ -109,7 +115,10 @@ ORDER BY mtm_mv_change_usd DESC;`,
     tabLabel: 'Byzfunder & FinQore · 风控与财务对账',
     index: '02',
     organization: 'Byzfunder & FinQore（北美信贷风控与 CFO 财务自动化 · MotherDuck 公开案例）',
-    evidenceTier: '厂商公开案例自报（非独立审计）',
+    evidenceTier: 'B · 厂商/会议自报（非独立审计）',
+    sourceUrl: 'https://motherduck.com/case-studies/finqore/',
+    sourceLabel: 'MotherDuck 案例：FinQore（Byzfunder 同属 MotherDuck 案例）',
+    verifiedAt: '2026-11-27',
     regionTag: '信贷审查 / 企业财务 SaaS',
     subSector: '信贷反欺诈流水审计 / 多期财务合并报表',
     headline: '银行流水审计提速至分钟级，重型财务合并管线据报从 8 小时压缩至 8 分钟',
@@ -173,7 +182,10 @@ ORDER BY hidden_repayment_total DESC;`,
     tabLabel: 'ATM.com · 高频微交易与特征计算',
     index: '03',
     organization: 'ATM.com（消费金融平台 · MotherDuck 公开案例）',
-    evidenceTier: '厂商公开案例自报（非独立审计）',
+    evidenceTier: 'B · 厂商/会议自报（非独立审计）',
+    sourceUrl: 'https://motherduck.com/case-studies/atm-com-analytics-costs-sql-expressibility/',
+    sourceLabel: 'MotherDuck 案例：ATM.com',
+    verifiedAt: '2026-11-27',
     regionTag: '消费金融 / ML 特征工程',
     subSector: '高频微交易分析 / 现金预支信用评分',
     headline: '从商业分布式内存库迁出分析负载，基础设施成本据报降至原支出的 35%–40%',
@@ -230,7 +242,10 @@ GROUP BY user_id;`,
     tabLabel: '量化与支付 · ASOF / VWAP / quackiso 生态示范',
     index: '04',
     organization: 'TimeStored（Pulse/PeachQ 工具链）与 quackiso 开源生态',
-    evidenceTier: '生态能力与典型示范模式（非机构生产背书）',
+    evidenceTier: 'D · 生态能力示范模式',
+    sourceUrl: 'https://duckdb.org/docs/stable/sql/query_syntax/from',
+    sourceLabel: 'DuckDB 官方 ASOF JOIN 文档',
+    verifiedAt: '2026-11-27',
     regionTag: '量化投研工具 / 金融报文生态参考',
     subSector: 'Tick 行情滑点分析 / 真实成交量加权 VWAP / ISO 20022 解析',
     headline: '原生 ASOF JOIN 与社区扩展展示高频滑点归因与 ISO 20022 报文 SQL 化能力边界',
@@ -238,11 +253,11 @@ GROUP BY user_id;`,
     background:
       '在量化投研与跨境支付分析领域，研究者常需将非同步时间戳的成交与盘口报价对齐，或解析嵌套较深的 ISO 20022 / SWIFT XML 报文。DuckDB 提供了原生 ASOF JOIN 与扩展机制支撑此类桌面与分析任务。',
     challenge:
-      '传统 SQL 引擎执行“寻找成交前最近一笔买卖盘报价”需要昂贵的不等值连接与排序；同时实务中极易把“简单算术均价”误当成 VWAP，或把“绝对价差”误标成 bps 滑点。',
+      '传统 SQL 引擎执行“寻找成交前最近一笔买卖盘报价”需要昂贵的不等值连接与排序；同时实务中极易忽略“同时间戳多笔报价随机截断”与“陈旧盘口失效（Quote TTL）”，或把简单算术均价误当成 VWAP。',
     architectureSolution:
       'TimeStored 等金融工具生态演示了 Python + DuckDB + Parquet 结合原生 ASOF JOIN 进行盘后 Tick 分析的可行路径；社区扩展 quackiso 则展示了用 SQL 直接读取解析 ISO 20022 报文 XML 的能力。',
     keyComponents: [
-      '原生 ASOF JOIN 算子（报价与成交非精确时间戳对齐）',
+      '原生 ASOF JOIN 算子（配合同时间戳排序去重与 Quote TTL 时效窗口）',
       '窗口成交量加权平均价（SUM(price*qty) / SUM(qty) 真实 VWAP）',
       'quackiso 社区扩展（ISO 20022 / SWIFT XML 报文解析能力演示）',
     ],
@@ -250,7 +265,7 @@ GROUP BY user_id;`,
       {
         value: 'O(N log N)',
         label: 'ASOF JOIN 时序对齐复杂度',
-        context: '相比传统不等式笛卡尔连接大幅减少中间状态（预排序文件可进一步流式化）',
+        context: '相比传统不等式笛卡尔连接大幅减少中间状态与排序合并成本',
       },
       {
         value: 'MIT 协议',
@@ -263,9 +278,14 @@ GROUP BY user_id;`,
         context: 'quackiso 提供格式解析能力验证，生产合规投产仍需严格测试校验',
       },
     ],
-    sqlTitle: '标准中间价滑点（bps）ASOF JOIN 与真实成交量加权 VWAP 示例',
-    sqlCode: `-- 1. 将每笔成交对齐至成交时刻前最近盘口报价（Bid/Ask）
--- 2. 使用“相对盘口中间价”计算 bps 滑点，并用成交量加权计算真实 1 分钟 VWAP
+    sqlTitle: '含同时间戳确定性去重、5 秒盘口保鲜（TTL）与真实 VWAP 的 ASOF JOIN 范式',
+    sqlCode: `-- 1. 通过 seq_id 对相同 quote_ts 的多笔盘口记录做确定性去重，消除 ASOF 随机命中
+-- 2. 强制 5 秒报价 TTL 窗口，仅当匹配盘口未陈旧时计算相对中间价滑点（bps）
+WITH dedup_quotes AS (
+  SELECT symbol, quote_ts, seq_id, bid_px1, ask_px1
+  FROM read_parquet('l1_quotes_20261125.parquet')
+  QUALIFY row_number() OVER (PARTITION BY symbol, quote_ts ORDER BY seq_id DESC) = 1
+)
 SELECT
   t.trade_id,
   t.symbol,
@@ -274,10 +294,13 @@ SELECT
   t.exec_qty,
   q.bid_px1,
   q.ask_px1,
-  (
-    (t.exec_price - (q.bid_px1 + q.ask_px1) / 2.0)
-    / nullif((q.bid_px1 + q.ask_px1) / 2.0, 0)
-  ) * 10000 AS mid_slippage_bps,
+  CASE
+    WHEN q.quote_ts >= t.trade_ts - INTERVAL '5 seconds' THEN (
+      (t.exec_price - (q.bid_px1 + q.ask_px1) / 2.0)
+      / nullif((q.bid_px1 + q.ask_px1) / 2.0, 0)
+    ) * 10000
+    ELSE NULL
+  END AS mid_slippage_bps,
   sum(t.exec_price * t.exec_qty) OVER (
     PARTITION BY t.symbol
     ORDER BY t.trade_ts
@@ -291,19 +314,22 @@ SELECT
     0
   ) AS vwap_1m
 FROM read_parquet('tick_trades_20261125.parquet') t
-ASOF JOIN read_parquet('l1_quotes_20261125.parquet') q
+ASOF LEFT JOIN dedup_quotes q
   ON t.symbol = q.symbol AND t.trade_ts >= q.quote_ts;`,
     lessonsAndGovernance: [
-      '公式口径严审：滑点（bps）必须按基准价（如中间价 `(bid+ask)/2` 或明确标注“相对买一价 `bid_px1`”）归一化并乘以 10,000；VWAP 必须按 `exec_qty` 加权，不可用简单 `avg(exec_price)` 冒充。',
+      '公式口径与时效严审：同毫秒多笔报价须用 seq_id 确定性去重且加设 Quote TTL（如 5 秒）；滑点（bps）须按中间价归一化乘以 10,000，VWAP 须按 exec_qty 加权。',
       '实盘低延迟红线：DuckDB 适合盘后归因与策略研究；微秒/毫秒级实盘撮合、柜台风控仍须由 C++/Rust/FPGA 内存链路承担。',
     ],
   },
   {
     id: 'domestic-banks',
-    tabLabel: '国内云生态 · RDS DuckDB (AliSQL/PolarDB) & pg_duckdb',
+    tabLabel: '国内云 · RDS & pg_duckdb',
     index: '05',
     organization: '阿里云 RDS DuckDB（AliSQL / PolarDB）与 PostgreSQL pg_duckdb 生态',
-    evidenceTier: '官方仓库核实 + 云生态参考架构',
+    evidenceTier: 'A · 官方文档/代码可核实',
+    sourceUrl: 'https://github.com/alibaba/AliSQL/blob/master/wiki/duckdb/duckdb.md',
+    sourceLabel: 'GitHub: AliSQL DuckDB Wiki（及 PolarDB PG USING duckdb 官方文档）',
+    verifiedAt: '2026-11-27',
     regionTag: '国内云数据库 / 轻量化 HTAP 参考拓扑',
     subSector: '业务库旁路慢 SQL 分流 / 冷热分区与湖仓混合查询',
     headline: '同进程双引擎、Row Binlog 回放与 PolarDB 列存融合：云上轻量化 HTAP 路径',
@@ -313,22 +339,22 @@ ASOF JOIN read_parquet('l1_quotes_20261125.parquet') q
     challenge:
       '如何在降低外部同步链路复杂度的同时，隔离行存事务（OLTP）与列存分析（OLAP）的资源争抢，并明确方言兼容及专有云 DBStack 支撑边界？',
     architectureSolution:
-      '阿里云 RDS DuckDB 体系包含双路线：MySQL 路线（AliSQL-DuckDB）通过 `ENGINE = DuckDB`、Row Binlog 幂等重放与 `Delete Bitmap` 实现只读副本行列同步；PG 路线（即 PolarDB for DuckDB）则将 DuckDB 列存融入共享存储与冷热分区体系，支撑 2,000 字段宽表裁剪、冷分区 OSS 归档、增量物化视图与 RoaringBitmap 圈人；开源 PG 生态则采用 `pg_duckdb` CustomScan 下推。',
+      '阿里云 RDS DuckDB 体系包含双路线：MySQL 路线（AliSQL-DuckDB，内嵌 v1.5.2-dev736 快照）通过 `ENGINE = DuckDB`、Row Binlog 同步及 `duckdb_dml_in_batch` / `duckdb_sql_normalization`（默认 OFF）参数实现只读副本行列同步；PG 路线公开文档已核实支持 `USING duckdb`（依赖 `polar_csi` 与 `wal_level = logical`），而 2,000 字段宽表、冷分区降本 30%、DIMV 与 RoaringBitmap 属【待核验方案交流口径】；开源 PG 生态则采用 `pg_duckdb`。',
     keyComponents: [
-      'MySQL 路线（AliSQL-DuckDB）：`ENGINE = DuckDB` + Row Binlog 幂等重放 + Delete Bitmap',
-      'PG 路线（PolarDB for DuckDB）：冷分区仅留列存、增量物化视图与 RoaringBitmap（专有云须核验 DBStack）',
+      'MySQL 路线（AliSQL v1.5.2-dev736）：ENGINE = DuckDB + Row Binlog + duckdb_dml_in_batch / sql_normalization',
+      'PG 路线（PolarDB PG）：官方 USING duckdb / polar_csi（2,000列/DIMV/RoaringBitmap/DBStack 须实测核验）',
       '开源对照与国产化适配：pg_duckdb（r[\'col\'] 语法）及 ARM64 / OBS S3 接口实测回归',
     ],
     metrics: [
       {
-        value: '官方实证机制',
-        label: 'ENGINE = DuckDB 与 Binlog 回放',
-        context: 'AliSQL 官方开源代码与文档已核实支持同进程行转列及幂等重放机制',
+        value: 'v1.5.2-dev736',
+        label: 'AliSQL 内嵌 DuckDB 快照版本',
+        context: 'AliSQL 官方 Wiki 核实支持 ENGINE = DuckDB 与 duckdb_dml_in_batch 等参数',
       },
       {
         value: '非 100% 兼容',
         label: 'SQL 语法与类型需回归核验',
-        context: 'AliSQL 官方文档明确说明行为并非与 InnoDB 完全一致，须开启规范化并测试',
+        context: 'AliSQL 官方文档明确说明行为并非与 InnoDB 完全一致，duckdb_sql_normalization 默认 OFF',
       },
       {
         value: '旁路资源隔离',

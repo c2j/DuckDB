@@ -27,6 +27,7 @@ export const GlossarySection: React.FC = () => {
       return (
         item.term.toLowerCase().includes(q) ||
         item.fullName.toLowerCase().includes(q) ||
+        item.aliases.some((alias) => alias.toLowerCase().includes(q)) ||
         item.plainAnalogy.toLowerCase().includes(q) ||
         item.technicalDefinition.toLowerCase().includes(q) ||
         item.businessValue.toLowerCase().includes(q)
@@ -135,7 +136,8 @@ export const GlossarySection: React.FC = () => {
                 <article
                   key={item.id}
                   id={`term-${item.id}`}
-                  className={`scroll-mt-24 rounded-lg border p-5 sm:p-6 transition-colors ${
+                  tabIndex={-1}
+                  className={`scroll-mt-24 rounded-lg border p-5 sm:p-6 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                     isHighlighted
                       ? 'bg-amber-50/70 border-amber-700 shadow-sm'
                       : 'bg-white border-stone-200'
